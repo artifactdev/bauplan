@@ -23,7 +23,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { MultiSelect, type Option } from "./MultiSelect";
+import { MultiSelect, type Option } from "@/components/app/MultiSelect";
 import { statusLabels, useLabels } from "./shared";
 
 const shiftDays = (days: number) => {

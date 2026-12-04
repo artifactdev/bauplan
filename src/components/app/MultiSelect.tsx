@@ -22,21 +22,27 @@ export function MultiSelect({
   value,
   onChange,
   className,
+  allLabel,
+  showLabel = true,
 }: {
   label: string;
   options: Option[];
   value: string[];
   onChange: (value: string[]) => void;
   className?: string;
+  /** Summary when nothing is selected. Defaults to "All". */
+  allLabel?: string;
+  /** Shows the label above the summary inside the trigger. */
+  showLabel?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const selected = options.filter((option) => value.includes(option.value));
   const summary =
     selected.length === 0
-      ? tr("analysis.all")
+      ? (allLabel ?? tr("shared.all"))
       : selected.length === 1
         ? selected[0]!.label
-        : tr("analysis.n_selected", { count: selected.length });
+        : tr("shared.n_selected", { count: selected.length });
   const toggle = (item: string) =>
     onChange(value.includes(item) ? value.filter((entry) => entry !== item) : [...value, item]);
   return (
@@ -49,12 +55,19 @@ export function MultiSelect({
           aria-label={`${label}: ${summary}`}
           className={cn(
             "h-auto min-h-9 w-full justify-between gap-2 px-3 py-1.5 text-left font-normal",
+            !showLabel && "h-9 py-2",
             className,
           )}
         >
           <span className="min-w-0">
-            <span className="block text-xs text-muted-foreground">{label}</span>
-            <span className={cn("block truncate text-sm", value.length > 0 && "font-medium")}>
+            {showLabel && <span className="block text-xs text-muted-foreground">{label}</span>}
+            <span
+              className={cn(
+                "block truncate text-sm",
+                value.length > 0 && "font-medium",
+                !showLabel && value.length === 0 && "text-muted-foreground",
+              )}
+            >
               {summary}
             </span>
           </span>
@@ -63,9 +76,9 @@ export function MultiSelect({
       </PopoverTrigger>
       <PopoverContent className="w-72 p-0" align="start">
         <Command>
-          <CommandInput placeholder={tr("analysis.search")} />
+          <CommandInput placeholder={tr("shared.search")} />
           <CommandList>
-            <CommandEmpty>{tr("analysis.no_results")}</CommandEmpty>
+            <CommandEmpty>{tr("shared.no_results")}</CommandEmpty>
             <CommandGroup>
               {options.map((option) => (
                 <CommandItem
@@ -89,7 +102,7 @@ export function MultiSelect({
         {value.length > 0 && (
           <div className="border-t p-1">
             <Button variant="ghost" size="sm" className="w-full" onClick={() => onChange([])}>
-              {tr("analysis.clear_selection")}
+              {tr("shared.clear_selection")}
             </Button>
           </div>
         )}

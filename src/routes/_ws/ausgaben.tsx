@@ -15,13 +15,19 @@ import {
   tradeName,
   tradeOptions,
 } from "@/lib/options";
-import { type BankSubmissionStatus, type Expense, type ExpenseStatus } from "@/lib/schema";
+import {
+  EXPENSE_CATEGORIES,
+  type BankSubmissionStatus,
+  type Expense,
+  type ExpenseStatus,
+} from "@/lib/schema";
 import { expenseIsOverdue, expenseTransition, migrateExpenseStatus } from "@/lib/expenses";
 import { exportExpenses, markExportedExpensesSubmitted } from "@/lib/data.functions";
 import { getOfflineAccount, listChanges, listUploads } from "@/lib/offline-store";
 import { Empty, MetricCard, PageHeader, Panel, Pill } from "@/components/app/ui-bits";
 import { ExpenseDialog } from "@/components/app/ExpenseDialog";
 import { ExpenseSplitDialog } from "@/components/app/ExpenseSplitDialog";
+import { MultiSelect } from "@/components/app/MultiSelect";
 import { resolveFileUrl } from "@/components/app/doc-open";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -123,6 +129,7 @@ function ExpensesPage() {
     documents: Snapshot[];
   } | null>(null);
   const [source, setSource] = useState<string>("all");
+  const [categories, setCategories] = useState<string[]>([]);
   const [trade, setTrade] = useState("all");
   const [contact, setContact] = useState("all");
   const [offer, setOffer] = useState("all");
@@ -143,6 +150,18 @@ function ExpensesPage() {
     return linked ? contactLabel(linked) : expense.vendor;
   };
   const linkedOffer = (expense: Expense) => ws.offers.find((item) => item.id === expense.offer_id);
+  const categoryOptions = useMemo(() => {
+    const used = ws.expenses
+      .map((expense) => expense.category)
+      .filter((value): value is string => !!value);
+    return [
+      { value: "none", label: tr("expenses.no_category") },
+      ...Array.from(new Set([...EXPENSE_CATEGORIES, ...used])).map((item) => ({
+        value: item,
+        label: tr(item),
+      })),
+    ];
+  }, [ws.expenses]);
   const changeStatus = (expense: Expense, value: string) => {
     if (value === expense.status) return;
     update.mutate({
@@ -194,6 +213,7 @@ function ExpensesPage() {
         (e) =>
           source === "all" || (source === "none" ? !e.budget_pot_id : e.budget_pot_id === source),
       )
+      .filter((e) => !categories.length || categories.includes(e.category ?? "none"))
       .filter((e) => trade === "all" || e.trade_id === trade)
       .filter((e) => contact === "all" || e.contact_id === contact)
       .filter((e) => offer === "all" || e.offer_id === offer)
@@ -223,7 +243,7 @@ function ExpensesPage() {
         if (sort === "title") return a.title.localeCompare(b.title);
         return (b.expense_date ?? "").localeCompare(a.expense_date ?? "");
       });
-  }, [ws, q, status, bankFilter, source, trade, contact, offer, sort, today]);
+  }, [ws, q, status, bankFilter, source, categories, trade, contact, offer, sort, today]);
   const bySource = (id: string | null) =>
     ws.expenses
       .filter((e) => (id ? e.budget_pot_id === id : !e.budget_pot_id))
@@ -469,6 +489,15 @@ function ExpensesPage() {
             </SelectContent>
           </Select>
         )}
+        <MultiSelect
+          label={tr("shared.category")}
+          allLabel={tr("expenses.all_categories")}
+          showLabel={false}
+          options={categoryOptions}
+          value={categories}
+          onChange={setCategories}
+          className="w-full sm:w-44"
+        />
         {[
           {
             value: trade,
@@ -522,6 +551,7 @@ function ExpensesPage() {
           status !== "all" ||
           bankFilter !== "all" ||
           source !== "all" ||
+          categories.length > 0 ||
           trade !== "all" ||
           contact !== "all" ||
           offer !== "all") && (
@@ -533,6 +563,7 @@ function ExpensesPage() {
               setStatus("all");
               setBankFilter("all");
               setSource("all");
+              setCategories([]);
               setTrade("all");
               setContact("all");
               setOffer("all");
@@ -617,9 +648,14 @@ function ExpensesPage() {
                   </TableCell>
                   <TableCell className="whitespace-nowrap">{fmtDate(e.expense_date)}</TableCell>
                   <TableCell className="max-w-64">
-                    <div className="truncate font-medium" title={e.title}>
+                    <button
+                      type="button"
+                      className="block max-w-full truncate text-left font-medium hover:underline"
+                      title={`${tr("expenses.edit_expense")}: ${e.title}`}
+                      onClick={() => setDlg({ id: e.id, initial: { ...e } })}
+                    >
                       {e.title}
-                    </div>
+                    </button>
                     {vendor(e) && (
                       <div className="truncate text-xs text-muted-foreground">
                         {e.contact_id ? (
@@ -720,6 +756,7 @@ function ExpensesPage() {
                       size="icon"
                       variant="ghost"
                       aria-label={tr("shared.edit")}
+                      title={tr("shared.edit")}
                       onClick={() => setDlg({ id: e.id, initial: { ...e } })}
                     >
                       <Pencil className="h-4 w-4" />
@@ -765,7 +802,14 @@ function ExpensesPage() {
               </div>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <h3 className="break-words font-medium">{e.title}</h3>
+                  <button
+                    type="button"
+                    className="break-words text-left font-medium hover:underline"
+                    title={`${tr("expenses.edit_expense")}: ${e.title}`}
+                    onClick={() => setDlg({ id: e.id, initial: { ...e } })}
+                  >
+                    {e.title}
+                  </button>
                   {vendor(e) && (
                     <p className="mt-0.5 break-words text-sm text-muted-foreground">{vendor(e)}</p>
                   )}
@@ -856,6 +900,7 @@ function ExpensesPage() {
                     size="icon"
                     variant="ghost"
                     aria-label={tr("shared.edit")}
+                    title={tr("shared.edit")}
                     onClick={() => setDlg({ id: e.id, initial: { ...e } })}
                   >
                     <Pencil className="h-4 w-4" />

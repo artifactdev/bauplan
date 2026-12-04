@@ -98,10 +98,18 @@ try {
   if (!only.length || only.includes("expenses")) {
     await page.goto(`${BASE_URL}/ausgaben`);
     await settle(page);
+    await page.getByRole("combobox", { name: "Kategorie: Alle Kategorien" }).click();
+    await page.getByRole("option", { name: "Handwerker" }).click();
+    await page.getByRole("option", { name: "Material" }).click();
+    await page.keyboard.press("Escape");
+    await settle(page);
     await page
       .getByRole("checkbox", { name: "Ausgabe auswählen: Abschlagsrechnung Sanitär" })
       .first()
       .check();
+    // The checkbox is below the fold; keep the filters and status cards in the capture.
+    await page.evaluate(() => window.scrollTo({ top: 0 }));
+    await settle(page);
     await shot(page, "expenses");
   }
   await visit(page, "/dokumente", "documents");

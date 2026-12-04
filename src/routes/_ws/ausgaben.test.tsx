@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import i18n from "@/i18n";
 import { extractFromText } from "@/lib/ocr-parse";
@@ -40,6 +40,13 @@ vi.mock("@/components/app/DocumentScanner", () => ({
   DocumentScanner: () => null,
 }));
 
+// Radix/cmdk controls measure themselves; jsdom has no ResizeObserver.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+} as unknown as typeof ResizeObserver;
+
 beforeEach(async () => {
   vi.clearAllMocks();
   HTMLElement.prototype.scrollIntoView = vi.fn();
@@ -47,6 +54,7 @@ beforeEach(async () => {
   mocks.offers.length = 0;
   await i18n.changeLanguage("en");
   mocks.create.mockResolvedValue({ id: "expense-1" });
+  mocks.update.mockResolvedValue({});
   mocks.upload.mockResolvedValue({ id: "document-1" });
 });
 afterEach(cleanup);
@@ -90,6 +98,70 @@ describe("unified expense creation", () => {
     fireEvent.click(await screen.findByRole("option", { name: "Not yet submitted" }));
     expect(screen.queryByText("Open invoice")).not.toBeInTheDocument();
     expect(screen.getAllByText("Paid receipt").length).toBeGreaterThan(0);
+  });
+
+  it("filters expenses by several categories at once", async () => {
+    const base: Expense = {
+      id: "base",
+      title: "Base",
+      vendor: null,
+      amount: 10,
+      expense_date: null,
+      category: null,
+      trade_id: null,
+      cost_item_id: null,
+      document_id: null,
+      notes: null,
+      status: "bezahlt",
+      bank_status: "einzureichen",
+    };
+    mocks.expenses.push(
+      { ...base, id: "trade", title: "Roof work", category: "Handwerker" },
+      { ...base, id: "material", title: "Paint", category: "Material" },
+      { ...base, id: "other", title: "Unrelated", category: "Sonstiges" },
+    );
+    const Page = Route.options.component;
+    if (!Page) throw new Error("Missing expenses page component");
+    render(<Page />);
+    fireEvent.click(screen.getByRole("combobox", { name: "Category: All categories" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Contractor" }));
+    fireEvent.click(screen.getByRole("option", { name: "Materials" }));
+    expect(screen.queryByText("Unrelated")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Roof work").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Paint").length).toBeGreaterThan(0);
+  });
+
+  it("edits an expense and saves a changed category", async () => {
+    mocks.expenses.push({
+      id: "existing",
+      title: "Old expense",
+      vendor: null,
+      amount: 50,
+      status: "bezahlt",
+      expense_date: "2026-01-01",
+      category: "Material",
+      trade_id: null,
+      cost_item_id: null,
+      document_id: null,
+      notes: null,
+    });
+    const Page = Route.options.component;
+    if (!Page) throw new Error("Missing expenses page component");
+    render(<Page />);
+    fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]!);
+    const dialog = screen.getByRole("dialog");
+    fireEvent.keyDown(within(dialog).getByRole("combobox", { name: "Category" }), {
+      key: "ArrowDown",
+    });
+    fireEvent.click(await screen.findByRole("option", { name: "Contractor" }));
+    fireEvent.click(screen.getByRole("button", { name: "Speichern" }));
+    await waitFor(() =>
+      expect(mocks.update).toHaveBeenCalledWith({
+        table: "expenses",
+        id: "existing",
+        patch: expect.objectContaining({ category: "Handwerker" }),
+      }),
+    );
   });
 
   it("links a partial invoice to a quote and prefills assignments without replacing its amount", async () => {
