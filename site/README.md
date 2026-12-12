@@ -58,6 +58,10 @@ environment variables:
 SHOTS=budget,expenses npm run site:screenshots
 ```
 
+The `budget` screenshot shows the budget overview; `budget-transfers` scrolls to the
+transfer ledger and shows money moved from the bank budget to a joint account with its
+editable booking date, which drives the credit interest without an expense link.
+
 The `diary` screenshot shows full-width month-grouped report cards without a decorative
 left timeline, the right-hand year/month rail, overflow action menus and filters;
 `diary-details` opens the fictional report from its summary in a detail dialog with weather

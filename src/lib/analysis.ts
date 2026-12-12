@@ -628,13 +628,24 @@ export function timelineItems(
 export function creditAnalysis(
   ws: Pick<
     Workspace,
-    "credit_terms" | "credit_repayments" | "expenses" | "invoices" | "budget_pots"
+    | "credit_terms"
+    | "credit_repayments"
+    | "expenses"
+    | "invoices"
+    | "budget_pots"
+    | "account_transfers"
   >,
   today = todayISO(),
 ) {
   const terms = ws.credit_terms[0];
   if (!terms) return null;
-  const payments = bankFundedPayments(ws.invoices, ws.expenses, terms.budget_pot_id);
+  const payments = bankFundedPayments(
+    ws.invoices,
+    ws.expenses,
+    terms.budget_pot_id,
+    ws.account_transfers ?? [],
+    today,
+  );
   return calculateCreditCosts(terms, payments, ws.credit_repayments, today);
 }
 

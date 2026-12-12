@@ -424,6 +424,21 @@ export function buildDemoSeed(): Record<TableName, Row[]> {
       notes: "Fiktiver Beispieldatensatz",
     },
   );
+  const jointAccount = id();
+  seed.budget_pots.push({
+    id: jointAccount,
+    name: "Gemeinschaftskonto",
+    deducts_from_budget: true,
+    notes: "Beispiel",
+  });
+  seed.account_transfers.push({
+    id: id(),
+    from_pot_id: loan,
+    to_pot_id: jointAccount,
+    amount: 12000,
+    transfer_date: iso(-20),
+    notes: "Fiktive Umbuchung vom Bankbudget",
+  });
   seed.credit_terms.push({
     id: id(),
     budget_pot_id: loan,

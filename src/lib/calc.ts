@@ -1,4 +1,5 @@
 import type {
+  AccountTransfer,
   BudgetPot,
   CreditRepayment,
   CreditTerms,
@@ -41,15 +42,18 @@ export type PotSummary = BudgetPot & {
   spent: number;
   paid: number;
   received: number;
+  transferredIn: number;
+  transferredOut: number;
   remaining: number;
 };
 
-/** Totals per payment source (expenses + invoices). */
+/** Totals per payment source (expenses + invoices + money moved between sources). */
 export function summarizePots(
   pots: BudgetPot[],
   expenses: Expense[],
   invoices: Invoice[],
   funding: FundingEntry[] = [],
+  transfers: AccountTransfer[] = [],
 ): PotSummary[] {
   return pots.map((p) => {
     const ex = expenses.filter((e) => e.budget_pot_id === p.id);
@@ -62,7 +66,21 @@ export function summarizePots(
     const received = funding
       .filter((entry) => entry.budget_pot_id === p.id)
       .reduce((sum, entry) => sum + Number(entry.amount), 0);
-    return { ...p, spent, paid, received, remaining: received - spent };
+    const transferredIn = transfers
+      .filter((transfer) => transfer.to_pot_id === p.id)
+      .reduce((sum, transfer) => sum + Number(transfer.amount), 0);
+    const transferredOut = transfers
+      .filter((transfer) => transfer.from_pot_id === p.id)
+      .reduce((sum, transfer) => sum + Number(transfer.amount), 0);
+    return {
+      ...p,
+      spent,
+      paid,
+      received,
+      transferredIn,
+      transferredOut,
+      remaining: received + transferredIn - spent - transferredOut,
+    };
   });
 }
 
@@ -89,6 +107,7 @@ export function summarize(
     expenses?: Expense[];
     budget_pots?: BudgetPot[];
     funding_entries?: FundingEntry[];
+    account_transfers?: AccountTransfer[];
   },
 ) {
   // Bank transactions always count; other sources need a cost item and follow
@@ -116,7 +135,13 @@ export function summarize(
     );
   });
   const funding = wsIn.funding_entries ?? [];
-  const pots = summarizePots(potList, allExpenses, wsIn.invoices, funding);
+  const pots = summarizePots(
+    potList,
+    allExpenses,
+    wsIn.invoices,
+    funding,
+    wsIn.account_transfers ?? [],
+  );
   const items: ItemSummary[] = wsIn.cost_items.map((c) => {
     const committed = wsIn.offers
       .filter((o) => o.cost_item_id === c.id && o.status === "accepted")
@@ -827,10 +852,17 @@ function calculateCreditScenario(
   return { months, balance, interest, commitment };
 }
 
+/**
+ * Cash actually leaving the credit source. Transfers to another payment source (e.g. a joint
+ * account) count as drawdowns even though no expense is linked yet; expenses paid from the target
+ * source must not create a second drawdown.
+ */
 export function bankFundedPayments(
   invoices: Invoice[],
   expenses: Expense[],
   bankPotId: string | null,
+  transfers: AccountTransfer[] = [],
+  today = todayISO(),
 ): CreditPayment[] {
   if (!bankPotId) return [];
   const result: CreditPayment[] = [];
@@ -849,6 +881,14 @@ export function bankFundedPayments(
       ? (expense.payment_date ?? expense.expense_date)
       : (expense.payment_date ?? expense.due_date ?? expense.expense_date);
     if (date) result.push({ amount: Number(expense.amount), date, actual });
+  }
+  for (const transfer of transfers) {
+    if (transfer.from_pot_id !== bankPotId || !transfer.transfer_date) continue;
+    result.push({
+      amount: Number(transfer.amount),
+      date: transfer.transfer_date,
+      actual: transfer.transfer_date <= today,
+    });
   }
   return result;
 }

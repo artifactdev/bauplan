@@ -25,6 +25,7 @@ Admins can export and restore a complete database-and-documents backup from Sett
 ## Budget
 
 - **Additional funding:** separately record received money from family or grants, with source, amount, date, and optional notes. The total budget includes these receipts without changing the initial bank budget or the bank loan. Multiple receipts per source, editing, and deletion are supported. Source cards show received funds, assigned expenses, and the remaining amount. Select the corresponding payment source when recording an expense; expenses are deducted once, not again when recording income. See [budget logic](budget.md).
+- **Transfers between accounts:** move money between two budget-counting payment sources, for example from the bank budget to a joint account, without creating an expense. The total budget stays unchanged; the target source counts the amount as transferred in and the source as transferred out. A transfer out of the credit source counts as an actual loan drawdown from its date, so interest accrues even before the money is spent. The transfer date can be changed retroactively to correct the interest calculation. See [budget logic](budget.md).
 - **Trades** (e.g. roofing, electrical) with their own budget and color.
 - **Cost items** per trade with planned amounts.
 - Per item and trade: planned, committed, expected, paid, variance. Details in [budget.md](budget.md).
@@ -246,7 +247,7 @@ The **Analysis** page (`/analyse`) evaluates the whole project in six sections, 
 - **Expenses:** spending per week/month/quarter stacked by category, trade, payment source or status; distribution by source and status; reimbursement funnel with rate (reimbursed ÷ decided); open expenses by due date; top vendors; the ten largest expenses.
 - **Quotes:** cheapest/accepted/most expensive quote per cost item with the saving, quote status pipeline, quotes expiring within 30 days.
 - **Tasks & schedule:** progress by phase, trade or assignee, a timeline of tasks, appointments and deadlines with a "today" marker, and the list of overdue tasks.
-- **Loan:** amount drawn, monthly burden now and after the first installment, and per month the forecast split into interest, repayment and commitment fees with the actual costs to date, over a selectable horizon (from the Loan page's calculation; forecasts only include recorded drawdowns).
+- **Loan:** amount drawn, monthly burden now and after the first installment, and per month the forecast split into interest, repayment and commitment fees with the actual costs to date, over a selectable horizon (from the Loan page's calculation; forecasts only include recorded drawdowns from bank expenses and transfers out of the credit source).
 
 **Filters** apply to all sections: period (presets or free dates) based on expense, payment or due date, group by week/month/quarter, trade, cost item, category, payment source, status, contact, phase, assignee, and "only costs that count toward the budget". Budget figures (total, expected, plan vs. forecast) always cover the whole project; the date filter applies to expenses, quotes and tasks. The current section and non-default filters are kept in the URL, so a link reproduces the view.
 

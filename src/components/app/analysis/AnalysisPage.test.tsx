@@ -20,6 +20,7 @@ const ws = {
   idea_images: [],
   budget_pots: [{ id: "bank", name: "Bank", deducts_from_budget: false, notes: null }],
   funding_entries: [],
+  account_transfers: [],
   credit_terms: [],
   credit_repayments: [],
   expenses: [

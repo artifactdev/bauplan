@@ -294,6 +294,7 @@ export const TABLES = {
   ],
   budget_pots: ["project_id", "name", "deducts_from_budget", "notes"],
   funding_entries: ["project_id", "budget_pot_id", "amount", "received_date", "notes"],
+  account_transfers: ["project_id", "from_pot_id", "to_pot_id", "amount", "transfer_date", "notes"],
   credit_terms: [
     "project_id",
     "budget_pot_id",
@@ -488,6 +489,18 @@ export type Expense = Base & {
 };
 /** Payment source (e.g. "Bank", "Privat"); only sources with deducts_from_budget count against the total budget. */
 export type BudgetPot = Base & { name: string; deducts_from_budget: boolean; notes: string | null };
+/**
+ * Money moved between two payment sources, e.g. from the bank budget to a joint account. It stays
+ * inside the total budget and is not an expense, but money drawn from the credit source starts
+ * accruing interest on the transfer date.
+ */
+export type AccountTransfer = Base & {
+  from_pot_id: string;
+  to_pot_id: string;
+  amount: number;
+  transfer_date: string;
+  notes: string | null;
+};
 export type CreditTerms = Base & {
   budget_pot_id: string | null;
   total_credit: number;
@@ -581,6 +594,7 @@ export type Workspace = {
   expenses: Expense[];
   budget_pots: BudgetPot[];
   funding_entries: FundingEntry[];
+  account_transfers: AccountTransfer[];
   credit_terms: CreditTerms[];
   credit_repayments: CreditRepayment[];
 };

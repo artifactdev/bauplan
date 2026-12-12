@@ -17,9 +17,29 @@ export function FundingPanel() {
   const entries = [...(ws.funding_entries ?? [])].sort((a, b) =>
     b.received_date.localeCompare(a.received_date),
   );
-  const sources = summarizePots(ws.budget_pots, ws.expenses, ws.invoices, entries).filter(
-    (pot) => pot.received > 0,
-  );
+  const bankBudget = Number(ws.projects?.[0]?.total_budget ?? 0);
+  const bankPot =
+    ws.budget_pots.find((pot) => pot.name.trim().toLocaleLowerCase() === "bank") ??
+    ws.budget_pots.find((pot) => pot.id === ws.credit_terms?.[0]?.budget_pot_id);
+  const openingFor = (id: string) => (bankBudget > 0 && id === bankPot?.id ? bankBudget : 0);
+  const sources = summarizePots(
+    ws.budget_pots,
+    ws.expenses,
+    ws.invoices,
+    entries,
+    ws.account_transfers ?? [],
+  )
+    .filter(
+      (pot) =>
+        pot.received > 0 ||
+        pot.transferredIn > 0 ||
+        pot.transferredOut > 0 ||
+        openingFor(pot.id) > 0,
+    )
+    .map((pot) => {
+      const opening = openingFor(pot.id);
+      return opening ? { ...pot, remaining: pot.remaining + opening } : pot;
+    });
 
   return (
     <Panel
@@ -39,29 +59,54 @@ export function FundingPanel() {
       <p className="mb-4 text-sm text-muted-foreground">{tr("funding.explanation")}</p>
       {sources.length > 0 && (
         <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {sources.map((source) => (
-            <section key={source.id} className="min-w-0 rounded-lg border p-3">
-              <h3 className="truncate font-medium" title={source.name}>
-                {source.name}
-              </h3>
-              <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-sm tabular">
-                <dt className="text-muted-foreground">{tr("funding.received")}</dt>
-                <dd className="text-right">{eur(source.received)}</dd>
-                <dt className="text-muted-foreground">{tr("shared.expenses")}</dt>
-                <dd className="text-right">{eur(source.spent)}</dd>
-                <dt className="font-medium">{tr("funding.source_remaining")}</dt>
-                <dd
-                  className={
-                    source.remaining < 0
-                      ? "text-right font-medium text-destructive"
-                      : "text-right font-medium"
-                  }
-                >
-                  {eur(source.remaining)}
-                </dd>
-              </dl>
-            </section>
-          ))}
+          {sources.map((source) => {
+            const opening = openingFor(source.id);
+            return (
+              <section key={source.id} className="min-w-0 rounded-lg border p-3">
+                <h3 className="truncate font-medium" title={source.name}>
+                  {source.name}
+                </h3>
+                <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-sm tabular">
+                  {opening > 0 && (
+                    <>
+                      <dt className="text-muted-foreground">{tr("funding.bank_budget")}</dt>
+                      <dd className="text-right">{eur(opening)}</dd>
+                    </>
+                  )}
+                  {(opening === 0 || source.received > 0) && (
+                    <>
+                      <dt className="text-muted-foreground">{tr("funding.received")}</dt>
+                      <dd className="text-right">{eur(source.received)}</dd>
+                    </>
+                  )}
+                  {source.transferredIn > 0 && (
+                    <>
+                      <dt className="text-muted-foreground">{tr("transfer.in")}</dt>
+                      <dd className="text-right">{eur(source.transferredIn)}</dd>
+                    </>
+                  )}
+                  {source.transferredOut > 0 && (
+                    <>
+                      <dt className="text-muted-foreground">{tr("transfer.out")}</dt>
+                      <dd className="text-right">−{eur(source.transferredOut)}</dd>
+                    </>
+                  )}
+                  <dt className="text-muted-foreground">{tr("shared.expenses")}</dt>
+                  <dd className="text-right">{eur(source.spent)}</dd>
+                  <dt className="font-medium">{tr("funding.source_remaining")}</dt>
+                  <dd
+                    className={
+                      source.remaining < 0
+                        ? "text-right font-medium text-destructive"
+                        : "text-right font-medium"
+                    }
+                  >
+                    {eur(source.remaining)}
+                  </dd>
+                </dl>
+              </section>
+            );
+          })}
         </div>
       )}
       {entries.length ? (

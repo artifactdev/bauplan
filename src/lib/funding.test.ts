@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bankFundedPayments, summarize } from "./calc";
-import { validateFundingEntry } from "./funding";
-import type { BudgetPot, Expense, FundingEntry } from "./schema";
+import { validateAccountTransfer, validateFundingEntry } from "./funding";
+import type { AccountTransfer, BudgetPot, Expense, FundingEntry } from "./schema";
 
 const pots: BudgetPot[] = [
   { id: "bank", name: "Bank", deducts_from_budget: true, notes: null },
@@ -46,6 +46,7 @@ const workspace = {
   budget_pots: pots,
   expenses: [expense],
   funding_entries: [funding],
+  account_transfers: [] as AccountTransfer[],
 };
 
 describe("additional project funding", () => {
@@ -136,5 +137,78 @@ describe("additional project funding", () => {
       expect(() => validateFundingEntry({ ...funding, budget_pot_id }, pots)).toThrow(
         "funding.invalid_source",
       );
+  });
+});
+
+const transfer: AccountTransfer = {
+  id: "transfer",
+  from_pot_id: "bank",
+  to_pot_id: "grandma",
+  amount: 12000,
+  transfer_date: "2026-02-01",
+  notes: null,
+};
+
+describe("transfers between payment sources", () => {
+  it("keeps the total budget unchanged and credits the target source", () => {
+    const result = summarize({ ...workspace, account_transfers: [transfer] });
+    expect(result.budget).toBe(110000);
+    expect(result.remaining).toBe(107000);
+    expect(result.pots.find((source) => source.id === "bank")).toMatchObject({
+      transferredOut: 12000,
+      remaining: -12000,
+    });
+    expect(result.pots.find((source) => source.id === "grandma")).toMatchObject({
+      received: 10000,
+      transferredIn: 12000,
+      spent: 3000,
+      remaining: 19000,
+    });
+  });
+
+  it("treats money drawn from the bank source as a credit drawdown without an expense", () => {
+    expect(bankFundedPayments([], [], "bank", [transfer], "2026-03-01")).toEqual([
+      { amount: 12000, date: "2026-02-01", actual: true },
+    ]);
+    expect(bankFundedPayments([], [], "bank", [transfer], "2026-01-15")).toEqual([
+      { amount: 12000, date: "2026-02-01", actual: false },
+    ]);
+    expect(bankFundedPayments([], [], "other", [transfer], "2026-03-01")).toEqual([]);
+  });
+
+  it("does not create a second drawdown for expenses paid from the target source", () => {
+    const jointExpense = { ...expense, id: "joint", budget_pot_id: "grandma" };
+    const payments = bankFundedPayments([], [jointExpense], "bank", [transfer], "2026-03-01");
+    expect(payments).toHaveLength(1);
+    expect(payments[0]).toMatchObject({ amount: 12000, date: "2026-02-01" });
+  });
+
+  it("validates amount, date and two distinct budget-counting sources", () => {
+    expect(() => validateAccountTransfer({ ...transfer }, pots)).not.toThrow();
+    for (const amount of [0, -1, NaN, Infinity, "no amount"])
+      expect(() => validateAccountTransfer({ ...transfer, amount }, pots)).toThrow(
+        "transfer.invalid_amount",
+      );
+    for (const transfer_date of ["", null, "2026-02-30", "2026-13-01", "not a date"])
+      expect(() => validateAccountTransfer({ ...transfer, transfer_date }, pots)).toThrow(
+        "transfer.invalid_date",
+      );
+    for (const [from_pot_id, to_pot_id] of [
+      ["bank", "bank"],
+      ["bank", "private"],
+      ["private", "grandma"],
+      ["missing", "grandma"],
+      ["bank", null],
+    ])
+      expect(() => validateAccountTransfer({ ...transfer, from_pot_id, to_pot_id }, pots)).toThrow(
+        "transfer.invalid_pots",
+      );
+  });
+
+  it("allows the bank source even when its budget switch is off", () => {
+    const bankOff = pots.map((pot) =>
+      pot.id === "bank" ? { ...pot, deducts_from_budget: false } : pot,
+    );
+    expect(() => validateAccountTransfer({ ...transfer }, bankOff)).not.toThrow();
   });
 });

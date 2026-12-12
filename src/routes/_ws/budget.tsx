@@ -9,6 +9,7 @@ import { tradeName, tradeOptions } from "@/lib/options";
 import { BudgetBreakdown, Empty, PageHeader, Panel } from "@/components/app/ui-bits";
 import { ProjectDialog } from "@/components/app/ProjectDialog";
 import { FundingPanel } from "@/components/app/FundingPanel";
+import { TransferPanel } from "@/components/app/TransferPanel";
 import { QuickCost } from "@/components/app/quick-actions";
 import { Button } from "@/components/ui/button";
 import {
@@ -480,6 +481,7 @@ function BudgetPage() {
       </Panel>
 
       <FundingPanel />
+      <TransferPanel />
       <QuickCost
         open={!!costDlg}
         onOpenChange={(open) => !open && setCostDlg(null)}

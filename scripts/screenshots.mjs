@@ -94,6 +94,15 @@ try {
 
   await visit(page, "/", "overview");
   await visit(page, "/budget", "budget");
+  if (!only.length || only.includes("budget-transfers")) {
+    await page.goto(`${BASE_URL}/budget`);
+    await settle(page);
+    await page
+      .getByRole("heading", { name: "Umbuchungen zwischen Konten" })
+      .scrollIntoViewIfNeeded();
+    await settle(page, 300);
+    await shot(page, "budget-transfers");
+  }
   await visit(page, "/angebote", "quotes");
   if (!only.length || only.includes("expenses")) {
     await page.goto(`${BASE_URL}/ausgaben`);

@@ -72,6 +72,7 @@ const QUICK_ADD: Record<
   cost_item_id: { table: "cost_items", col: "title", label: tr("shared.new_cost_item") },
   contact_id: { table: "contacts", col: "name", label: tr("shared.new_contact") },
   budget_pot_id: { table: "budget_pots", col: "name", label: tr("funding.new_source") },
+  to_pot_id: { table: "budget_pots", col: "name", label: tr("funding.new_source") },
 };
 
 export function EntityDialog({

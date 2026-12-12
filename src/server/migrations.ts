@@ -248,6 +248,13 @@ const MIGRATIONS: readonly Migration[] = [
     name: "diary-subtask-links",
     up() {},
   },
+  {
+    // The shared schema creates the transfer ledger; versioning prevents older builds from
+    // ignoring it and from moving budget money without the matching interest drawdown.
+    version: 20,
+    name: "account-transfers",
+    up() {},
+  },
 ];
 
 function toSqlValue(value: unknown): string | number | null {

@@ -19,6 +19,7 @@ const INSERT_ORDER: TableName[] = [
   "ideas",
   "idea_images",
   "funding_entries",
+  "account_transfers",
   "credit_terms",
   "credit_repayments",
 ];

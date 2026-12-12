@@ -128,6 +128,47 @@ describe("offline row synchronization", () => {
     await repo.remove("funding_entries", "funding");
     await repo.remove("budget_pots", "grandma");
   });
+  it("validates account transfers, allows retroactive dates and protects transfer sources", async () => {
+    await repo.insert("projects", { id: "transfer-project", name: "Transfer project" });
+    await repo.insert("budget_pots", { id: "bank", name: "Bank", deducts_from_budget: true });
+    await repo.insert("budget_pots", {
+      id: "joint",
+      name: "Gemeinschaftskonto",
+      deducts_from_budget: true,
+    });
+    const row = {
+      id: "transfer",
+      from_pot_id: "bank",
+      to_pot_id: "joint",
+      amount: 5000,
+      transfer_date: "2026-01-10",
+    };
+    await repo.insert("account_transfers", row);
+    expect((await repo.getAll()).account_transfers[0]).toMatchObject(row);
+    await expect(
+      repo.insert("account_transfers", { ...row, id: "invalid", amount: -1 }),
+    ).rejects.toThrow("transfer.invalid_amount");
+    await expect(
+      repo.insert("account_transfers", { ...row, id: "invalid", transfer_date: "2026-02-30" }),
+    ).rejects.toThrow("transfer.invalid_date");
+    await expect(
+      repo.insert("account_transfers", { ...row, id: "invalid", to_pot_id: "bank" }),
+    ).rejects.toThrow("transfer.invalid_pots");
+    await expect(repo.update("account_transfers", "gone", { amount: 100 })).rejects.toThrow(
+      "transfer.not_found",
+    );
+    await repo.update("account_transfers", "transfer", { transfer_date: "2025-12-01" });
+    expect((await repo.getAll()).account_transfers[0]?.transfer_date).toBe("2025-12-01");
+    await expect(
+      repo.update("budget_pots", "joint", { deducts_from_budget: false }),
+    ).rejects.toThrow("transfer.source_in_use");
+    await expect(repo.remove("budget_pots", "joint")).rejects.toThrow("transfer.source_in_use");
+    await expect(repo.remove("budget_pots", "bank")).rejects.toThrow("transfer.source_in_use");
+    await repo.remove("account_transfers", "transfer");
+    await repo.remove("budget_pots", "joint");
+    await repo.remove("budget_pots", "bank");
+    await repo.remove("projects", "transfer-project");
+  });
   it("isolates workspace rows and rejects cross-project references and mutations", async () => {
     await repo.insert("projects", { id: "project-a", name: "Project A" });
     await repo.insert("projects", { id: "project-b", name: "Project B" });

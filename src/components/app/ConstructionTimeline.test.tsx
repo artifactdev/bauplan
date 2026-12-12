@@ -68,6 +68,7 @@ beforeEach(async () => {
     contacts: [],
     budget_pots: [],
     funding_entries: [],
+    account_transfers: [],
     credit_terms: [],
     credit_repayments: [],
     diary_entries: [],

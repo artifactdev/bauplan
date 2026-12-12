@@ -36,7 +36,7 @@ import {
   type UploadsEnv,
 } from "./uploads";
 import { DEFAULT_DOCUMENT_FOLDER, documentFolder, isSafeStoragePath } from "@/lib/storage-paths";
-import { validateFundingEntry } from "@/lib/funding";
+import { validateAccountTransfer, validateFundingEntry } from "@/lib/funding";
 import { parseTaskChecklist, taskCompletionPatch, validateTaskDates } from "@/lib/tasks";
 import {
   DIARY_LINK_TABLES,
@@ -243,6 +243,10 @@ const PROJECT_REFERENCES: Partial<Record<TableName, { column: string; table: Tab
     { column: "budget_pot_id", table: "budget_pots" },
   ],
   funding_entries: [{ column: "budget_pot_id", table: "budget_pots" }],
+  account_transfers: [
+    { column: "from_pot_id", table: "budget_pots" },
+    { column: "to_pot_id", table: "budget_pots" },
+  ],
   credit_terms: [{ column: "budget_pot_id", table: "budget_pots" }],
   diary_media: [{ column: "diary_entry_id", table: "diary_entries" }],
 };
@@ -1073,6 +1077,7 @@ export function sqliteRepo(): Repo {
       )
         throw new Error("diary.invalid_media");
       if (table === "funding_entries") validateFundingEntry(row, fundingSources(d));
+      if (table === "account_transfers") validateAccountTransfer(row, fundingSources(d));
       const id = (row["id"] as string) || crypto.randomUUID();
       const full = {
         ...row,
@@ -1138,13 +1143,27 @@ export function sqliteRepo(): Repo {
         if (!existing) throw new Error("funding.not_found");
         validateFundingEntry({ ...existing, ...patch }, fundingSources(d));
       }
+      if (table === "account_transfers") {
+        const existing = d.prepare("SELECT * FROM account_transfers WHERE id = ?").get(id);
+        if (!existing) throw new Error("transfer.not_found");
+        validateAccountTransfer({ ...existing, ...patch }, fundingSources(d));
+      }
       if (
         table === "budget_pots" &&
         "deducts_from_budget" in patch &&
-        !patch["deducts_from_budget"] &&
-        d.prepare("SELECT id FROM funding_entries WHERE budget_pot_id = ? LIMIT 1").get(id)
-      )
-        throw new Error("funding.source_in_use");
+        !patch["deducts_from_budget"]
+      ) {
+        if (d.prepare("SELECT id FROM funding_entries WHERE budget_pot_id = ? LIMIT 1").get(id))
+          throw new Error("funding.source_in_use");
+        if (
+          d
+            .prepare(
+              "SELECT id FROM account_transfers WHERE from_pot_id = ? OR to_pot_id = ? LIMIT 1",
+            )
+            .get(id, id)
+        )
+          throw new Error("transfer.source_in_use");
+      }
       const keys = Object.keys(patch);
       if (!keys.length) return;
       const dependencyMutation = table === "tasks" || (table === "events" && "kind" in patch);
@@ -1209,11 +1228,18 @@ export function sqliteRepo(): Repo {
         const row = d.prepare(`SELECT project_id FROM ${table} WHERE id = ?`).get(id);
         if (!row || row["project_id"] !== projectId) throw new Error("projects.row_not_in_project");
       }
-      if (
-        table === "budget_pots" &&
-        d.prepare("SELECT id FROM funding_entries WHERE budget_pot_id = ? LIMIT 1").get(id)
-      )
-        throw new Error("funding.source_in_use");
+      if (table === "budget_pots") {
+        if (d.prepare("SELECT id FROM funding_entries WHERE budget_pot_id = ? LIMIT 1").get(id))
+          throw new Error("funding.source_in_use");
+        if (
+          d
+            .prepare(
+              "SELECT id FROM account_transfers WHERE from_pot_id = ? OR to_pot_id = ? LIMIT 1",
+            )
+            .get(id, id)
+        )
+          throw new Error("transfer.source_in_use");
+      }
       d.exec("SAVEPOINT dependency_delete");
       try {
         if (table === "tasks" || table === "events") {
@@ -1984,10 +2010,11 @@ export const paperlessRepo = paperlessRepository();
 
 function fundingSources(db: SqliteDb) {
   return db
-    .prepare("SELECT id, deducts_from_budget FROM budget_pots")
+    .prepare("SELECT id, name, deducts_from_budget FROM budget_pots")
     .all()
     .map((row) => ({
       id: String(row["id"]),
+      name: String(row["name"]),
       deducts_from_budget: Boolean(row["deducts_from_budget"]),
     }));
 }

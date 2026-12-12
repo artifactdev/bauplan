@@ -165,6 +165,7 @@ export async function loadSnapshot(userId: string, projectId?: string) {
   const workspace = {
     ...snapshot,
     funding_entries: snapshot.funding_entries ?? [],
+    account_transfers: snapshot.account_transfers ?? [],
     diary_entries: snapshot.diary_entries ?? [],
     diary_media: snapshot.diary_media ?? [],
   };

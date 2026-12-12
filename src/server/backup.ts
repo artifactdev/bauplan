@@ -5,7 +5,7 @@ import { appearanceSchema } from "@/lib/appearance";
 import { parseNavigation } from "@/lib/navigation";
 import { analysisViewsSchema } from "@/lib/analysis";
 import { expenseDocuments, legacyInvoiceExpense, migrateExpenseStatus } from "@/lib/expenses";
-import { validateFundingEntry } from "@/lib/funding";
+import { validateAccountTransfer, validateFundingEntry } from "@/lib/funding";
 import { parseTaskChecklist } from "@/lib/tasks";
 import { validateDependencyGraph } from "@/lib/task-dependencies";
 import { z } from "zod";
@@ -29,6 +29,7 @@ const VERSION = 1;
 // Tables added after the first backup format; older archives may omit them.
 const OPTIONAL_TABLES = new Set<TableName>([
   "funding_entries",
+  "account_transfers",
   "idea_images",
   "diary_entries",
   "diary_media",
@@ -325,6 +326,15 @@ function validateDatabase(value: unknown): BackupDatabase {
       entry,
       normalizedTables.budget_pots.map((pot) => ({
         id: String(pot["id"]),
+        deducts_from_budget: Boolean(pot["deducts_from_budget"]),
+      })),
+    );
+  for (const transfer of normalizedTables.account_transfers)
+    validateAccountTransfer(
+      transfer,
+      normalizedTables.budget_pots.map((pot) => ({
+        id: String(pot["id"]),
+        name: String(pot["name"]),
         deducts_from_budget: Boolean(pot["deducts_from_budget"]),
       })),
     );

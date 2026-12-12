@@ -274,6 +274,34 @@ await repo.update("projects", projectId, {
 });
 
 const ws = await repo.getAll(projectId);
+// Keep the demo showing a transfer from the bank budget to a joint account, including the
+// resulting credit drawdown even before an expense is linked.
+const demoBankPot =
+  ws.budget_pots.find((pot) => /bank/i.test(pot.name)) ??
+  ws.budget_pots.find((pot) => pot.id === ws.credit_terms[0]?.budget_pot_id);
+let demoJointPot = ws.budget_pots.find((pot) => pot.name === "Gemeinschaftskonto");
+if (demoBankPot && !demoJointPot) {
+  demoJointPot = await repo.insert(
+    "budget_pots",
+    { name: "Gemeinschaftskonto", deducts_from_budget: true, notes: "Beispiel" },
+    undefined,
+    projectId,
+  );
+}
+if (demoBankPot && demoJointPot && !ws.account_transfers.length) {
+  await repo.insert(
+    "account_transfers",
+    {
+      from_pot_id: demoBankPot.id,
+      to_pot_id: demoJointPot.id,
+      amount: 12000,
+      transfer_date: iso(-20),
+      notes: "Fiktive Umbuchung vom Bankbudget",
+    },
+    undefined,
+    projectId,
+  );
+}
 if (!ws.diary_entries.length) {
   const task = ws.tasks.find((entry) => entry.title === "Fotos Leitungsverlauf vor dem Verputzen");
   const trade = ws.trades[1];

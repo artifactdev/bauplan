@@ -92,9 +92,9 @@ export function CreditCalculator() {
   const { create, update, remove } = useMutations();
   const terms = ws.credit_terms[0];
   const defaultPotId = ws.budget_pots.find((pot) => /bank/i.test(pot.name))?.id ?? "";
-  const [draft, setDraft] = useState<CreditDraft>(() =>
-    defaultDraft(ws.projects[0]?.total_budget ?? 0, defaultPotId),
-  );
+  // `ws.projects` is rebuilt on every render; depend on the value instead of the array.
+  const totalBudget = ws.projects[0]?.total_budget ?? 0;
+  const [draft, setDraft] = useState<CreditDraft>(() => defaultDraft(totalBudget, defaultPotId));
   const [repaymentOpen, setRepaymentOpen] = useState(false);
   const [editing, setEditing] = useState(!terms);
 
@@ -116,14 +116,20 @@ export function CreditCalculator() {
             assumed_full_draw_date: terms.assumed_full_draw_date ?? "",
             day_basis: String(terms.day_basis ?? 365),
           }
-        : defaultDraft(ws.projects[0]?.total_budget ?? 0, defaultPotId),
+        : defaultDraft(totalBudget, defaultPotId),
     );
-  }, [terms, ws.projects, defaultPotId]);
+  }, [terms, totalBudget, defaultPotId]);
 
   const repaymentRows = ws.credit_repayments;
   const payments = useMemo(
-    () => bankFundedPayments(ws.invoices, ws.expenses, draft.budget_pot_id || null),
-    [ws.invoices, ws.expenses, draft.budget_pot_id],
+    () =>
+      bankFundedPayments(
+        ws.invoices,
+        ws.expenses,
+        draft.budget_pot_id || null,
+        ws.account_transfers,
+      ),
+    [ws.invoices, ws.expenses, ws.account_transfers, draft.budget_pot_id],
   );
   const calculation = useMemo(
     () => (terms ? calculateCreditCosts(terms, payments, repaymentRows, todayISO()) : null),
@@ -695,8 +701,14 @@ export function CreditSummaryCard() {
   const { ws } = useWorkspace();
   const terms = ws.credit_terms[0];
   const payments = useMemo(
-    () => bankFundedPayments(ws.invoices, ws.expenses, terms?.budget_pot_id ?? null),
-    [ws.invoices, ws.expenses, terms?.budget_pot_id],
+    () =>
+      bankFundedPayments(
+        ws.invoices,
+        ws.expenses,
+        terms?.budget_pot_id ?? null,
+        ws.account_transfers,
+      ),
+    [ws.invoices, ws.expenses, ws.account_transfers, terms?.budget_pot_id],
   );
   const calculation = useMemo(
     () => (terms ? calculateCreditCosts(terms, payments, ws.credit_repayments, todayISO()) : null),
