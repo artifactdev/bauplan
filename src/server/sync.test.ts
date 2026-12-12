@@ -159,9 +159,13 @@ describe("offline row synchronization", () => {
     );
     await repo.update("account_transfers", "transfer", { transfer_date: "2025-12-01" });
     expect((await repo.getAll()).account_transfers[0]?.transfer_date).toBe("2025-12-01");
+    // The budget switch is irrelevant for transfers; only deleting the source is blocked.
     await expect(
       repo.update("budget_pots", "joint", { deducts_from_budget: false }),
-    ).rejects.toThrow("transfer.source_in_use");
+    ).resolves.toBeUndefined();
+    expect(
+      (await repo.getAll()).budget_pots.find((pot) => pot.id === "joint")?.deducts_from_budget,
+    ).toBe(false);
     await expect(repo.remove("budget_pots", "joint")).rejects.toThrow("transfer.source_in_use");
     await expect(repo.remove("budget_pots", "bank")).rejects.toThrow("transfer.source_in_use");
     await repo.remove("account_transfers", "transfer");

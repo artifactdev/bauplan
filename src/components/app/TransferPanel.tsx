@@ -14,16 +14,17 @@ export function TransferPanel() {
     null,
   );
   const pots = ws.budget_pots;
-  const budgetPots = pots.filter(
-    (pot) => pot.deducts_from_budget || pot.name.trim().toLocaleLowerCase() === "bank",
-  );
-  const bank = pots.find((pot) => pot.name.trim().toLocaleLowerCase() === "bank");
+  // A transfer may target any payment source: the money stays inside the project, so the target
+  // does not have to deduct from the total budget. Only the source decides whether interest runs.
+  const bank =
+    pots.find((pot) => pot.name.trim().toLocaleLowerCase() === "bank") ??
+    pots.find((pot) => pot.id === ws.credit_terms?.[0]?.budget_pot_id);
   const potName = (id: string) =>
     pots.find((pot) => pot.id === id)?.name ?? tr("expenses.no_source");
   const transfers = [...(ws.account_transfers ?? [])].sort((a, b) =>
     b.transfer_date.localeCompare(a.transfer_date),
   );
-  const options = budgetPots.map((pot) => ({ value: pot.id, label: pot.name }));
+  const options = pots.map((pot) => ({ value: pot.id, label: pot.name }));
 
   return (
     <Panel
@@ -33,10 +34,10 @@ export function TransferPanel() {
         <Button
           size="sm"
           variant="outline"
-          disabled={budgetPots.length < 2}
+          disabled={pots.length < 2}
           onClick={() =>
             setDialog({
-              initial: { from_pot_id: bank?.id ?? "", transfer_date: todayISO() },
+              initial: { from_pot_id: bank?.id ?? pots[0]?.id ?? "", transfer_date: todayISO() },
             })
           }
         >
@@ -46,6 +47,9 @@ export function TransferPanel() {
       }
     >
       <p className="mb-4 text-sm text-muted-foreground">{tr("transfer.explanation")}</p>
+      {pots.length < 2 && (
+        <p className="mb-4 text-sm text-muted-foreground">{tr("transfer.need_sources")}</p>
+      )}
       {transfers.length ? (
         <ul className="divide-y">
           {transfers.map((entry) => (

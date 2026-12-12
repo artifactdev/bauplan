@@ -183,8 +183,15 @@ describe("transfers between payment sources", () => {
     expect(payments[0]).toMatchObject({ amount: 12000, date: "2026-02-01" });
   });
 
-  it("validates amount, date and two distinct budget-counting sources", () => {
+  it("validates amount and date and accepts sources without a budget deduction", () => {
     expect(() => validateAccountTransfer({ ...transfer }, pots)).not.toThrow();
+    // The target keeps the money inside the project, so it does not need to deduct from the budget.
+    expect(() =>
+      validateAccountTransfer({ ...transfer, from_pot_id: "bank", to_pot_id: "private" }, pots),
+    ).not.toThrow();
+    expect(() =>
+      validateAccountTransfer({ ...transfer, from_pot_id: "private", to_pot_id: "grandma" }, pots),
+    ).not.toThrow();
     for (const amount of [0, -1, NaN, Infinity, "no amount"])
       expect(() => validateAccountTransfer({ ...transfer, amount }, pots)).toThrow(
         "transfer.invalid_amount",
@@ -195,20 +202,11 @@ describe("transfers between payment sources", () => {
       );
     for (const [from_pot_id, to_pot_id] of [
       ["bank", "bank"],
-      ["bank", "private"],
-      ["private", "grandma"],
       ["missing", "grandma"],
       ["bank", null],
     ])
       expect(() => validateAccountTransfer({ ...transfer, from_pot_id, to_pot_id }, pots)).toThrow(
         "transfer.invalid_pots",
       );
-  });
-
-  it("allows the bank source even when its budget switch is off", () => {
-    const bankOff = pots.map((pot) =>
-      pot.id === "bank" ? { ...pot, deducts_from_budget: false } : pot,
-    );
-    expect(() => validateAccountTransfer({ ...transfer }, bankOff)).not.toThrow();
   });
 });

@@ -9,11 +9,6 @@ function isValidDate(value: unknown): value is string {
   );
 }
 
-/** The "Bank" source always counts towards the budget, even if its switch was turned off. */
-function countsAsBudget(pot: Pick<BudgetPot, "name" | "deducts_from_budget">) {
-  return pot.deducts_from_budget || pot.name.trim().toLocaleLowerCase() === "bank";
-}
-
 export function validateFundingEntry(
   values: Record<string, unknown>,
   pots: Pick<BudgetPot, "id" | "deducts_from_budget">[],
@@ -27,18 +22,18 @@ export function validateFundingEntry(
 }
 
 /**
- * A transfer only moves money inside the project budget, so both sides must be budget-counting
- * sources. The transfer date may be in the past; it is the date from which bank interest accrues.
+ * A transfer moves money between two payment sources inside the project, so the target does not
+ * have to deduct from the total budget. Interest accrues only when the source is the configured
+ * credit source; the date may be in the past so it can be corrected retroactively.
  */
 export function validateAccountTransfer(
   values: Record<string, unknown>,
-  pots: Pick<BudgetPot, "id" | "name" | "deducts_from_budget">[],
+  pots: Pick<BudgetPot, "id">[],
 ) {
   const amount = Number(values["amount"]);
   if (!Number.isFinite(amount) || amount <= 0) throw new Error("transfer.invalid_amount");
   if (!isValidDate(values["transfer_date"])) throw new Error("transfer.invalid_date");
   const from = pots.find((pot) => pot.id === values["from_pot_id"]);
   const to = pots.find((pot) => pot.id === values["to_pot_id"]);
-  if (!from || !to || from.id === to.id || !countsAsBudget(from) || !countsAsBudget(to))
-    throw new Error("transfer.invalid_pots");
+  if (!from || !to || from.id === to.id) throw new Error("transfer.invalid_pots");
 }

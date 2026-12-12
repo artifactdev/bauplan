@@ -16,7 +16,8 @@ vi.mock("@/hooks/use-workspace", () => ({
       account_transfers: mocks.transfers,
       budget_pots: [
         { id: "bank", name: "Bank", deducts_from_budget: true },
-        { id: "joint", name: "Gemeinschaftskonto", deducts_from_budget: true },
+        // The target may keep its budget switch off; the money stays inside the project.
+        { id: "joint", name: "Gemeinschaftskonto", deducts_from_budget: false },
       ],
       expenses: [],
       invoices: [],

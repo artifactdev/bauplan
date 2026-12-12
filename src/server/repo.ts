@@ -1151,19 +1151,10 @@ export function sqliteRepo(): Repo {
       if (
         table === "budget_pots" &&
         "deducts_from_budget" in patch &&
-        !patch["deducts_from_budget"]
-      ) {
-        if (d.prepare("SELECT id FROM funding_entries WHERE budget_pot_id = ? LIMIT 1").get(id))
-          throw new Error("funding.source_in_use");
-        if (
-          d
-            .prepare(
-              "SELECT id FROM account_transfers WHERE from_pot_id = ? OR to_pot_id = ? LIMIT 1",
-            )
-            .get(id, id)
-        )
-          throw new Error("transfer.source_in_use");
-      }
+        !patch["deducts_from_budget"] &&
+        d.prepare("SELECT id FROM funding_entries WHERE budget_pot_id = ? LIMIT 1").get(id)
+      )
+        throw new Error("funding.source_in_use");
       const keys = Object.keys(patch);
       if (!keys.length) return;
       const dependencyMutation = table === "tasks" || (table === "events" && "kind" in patch);
