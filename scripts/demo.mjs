@@ -17,14 +17,10 @@ const env = {
 mkdirSync(env.DATA_DIR, { recursive: true });
 mkdirSync(env.UPLOADS_DIR, { recursive: true });
 
-const seed = spawnSync(
-  process.execPath,
-  ["scripts/demo-seed.mjs"],
-  {
-    stdio: "inherit",
-    env,
-  },
-);
+const seed = spawnSync(process.execPath, ["scripts/demo-seed.mjs"], {
+  stdio: "inherit",
+  env,
+});
 if (seed.status !== 0) process.exit(seed.status ?? 1);
 
 const dev = spawn("npm", ["run", "dev"], { stdio: "inherit", env });

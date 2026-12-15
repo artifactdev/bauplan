@@ -8,26 +8,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Checkbox } from "@/components/ui/checkbox";
+import { EntityField } from "./EntityField";
 import { ScanBar } from "./ScanBar";
-import { TagsInput } from "./TagsInput";
-import { TaskChecklist } from "./TaskChecklist";
-import { TaskPrerequisites } from "./TaskPrerequisites";
 import type { ScanTarget } from "@/lib/scan-map";
-import { ChevronDown, ChevronUp, Loader2, Plus, Upload } from "lucide-react";
+import { ChevronDown, ChevronUp, Loader2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { useMutations } from "@/hooks/use-workspace";
-import { cn } from "@/lib/utils";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -62,8 +48,6 @@ export type Field = {
   full?: boolean;
 };
 
-const NONE = "__none";
-/** Select fields that allow creating a new entry inline. */
 const QUICK_ADD: Record<
   string,
   { table: "trades" | "cost_items" | "contacts" | "budget_pots"; col: string; label: string }
@@ -213,181 +197,38 @@ export function EntityDialog({
   const documentField = scan
     ? fields.find((field) => field.name === "document_id" && field.type === "select")
     : undefined;
-  const renderField = (f: Field) => {
-    const v = values[f.name];
-    const addPlaceholder =
-      f.type === "select" ? (f.addLabel ?? QUICK_ADD[f.name]?.label) : undefined;
-    const id = `f-${f.name}`;
-    const span = f.full || f.type === "textarea" ? "sm:col-span-2" : "";
-    if (f.type === "dependencies")
-      return (
-        <div key={f.name} className="sm:col-span-2">
-          <TaskPrerequisites
-            value={typeof v === "string" ? v : null}
-            taskId={f.taskId}
-            onChange={(value) => set(f.name, value)}
-            disabled={busy}
-          />
-        </div>
-      );
-    if (f.type === "checklist")
-      return (
-        <div key={f.name} className="sm:col-span-2">
-          <TaskChecklist
-            value={typeof v === "string" ? v : null}
-            onChange={(value) => set(f.name, value)}
-            disabled={busy}
-          />
-        </div>
-      );
-    if (f.type === "checkbox")
-      return (
-        <label key={f.name} className={`flex items-center gap-2 text-sm ${span}`}>
-          <Checkbox checked={!!v} onCheckedChange={(c) => set(f.name, !!c)} /> {f.label}
-        </label>
-      );
-    return (
-      <div key={f.name} className={`grid min-w-0 gap-1.5 ${span}`}>
-        <div className="flex items-center justify-between gap-2">
-          <Label htmlFor={id}>{f.label}</Label>
-          {addPlaceholder && adding !== f.name && (
-            <button
-              type="button"
-              className="flex items-center gap-1 text-xs text-primary hover:underline"
-              onClick={() => {
-                setAdding(f.name);
-                setNewName("");
-              }}
-            >
-              <Plus className="h-3 w-3" /> {tr("entity_dialog.new")}
-            </button>
-          )}
-        </div>
-        {adding === f.name && addPlaceholder && (
-          <div className="flex gap-2">
-            <Input
-              autoFocus
-              placeholder={addPlaceholder}
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  void addNew(f.name);
-                }
-                if (e.key === "Escape") {
-                  e.preventDefault();
-                  setAdding(null);
-                }
-              }}
-            />
-            <Button
-              type="button"
-              size="sm"
-              disabled={!newName.trim() || create.isPending}
-              onClick={() => void addNew(f.name)}
-            >
-              {tr("shared.create")}
-            </Button>
-            <Button type="button" size="sm" variant="ghost" onClick={() => setAdding(null)}>
-              ×
-            </Button>
-          </div>
-        )}
-        {f.type === "tags" ? (
-          <TagsInput
-            id={id}
-            value={v == null ? "" : String(v)}
-            onChange={(x) => set(f.name, x)}
-            suggestions={f.suggestions ?? []}
-          />
-        ) : f.type === "textarea" ? (
-          <Textarea
-            id={id}
-            value={String(v ?? "")}
-            onChange={(e) => set(f.name, e.target.value)}
-            rows={3}
-          />
-        ) : f.type === "select" ? (
-          <Select
-            value={v ? String(v) : f.required ? "" : NONE}
-            {...(f.required ? { required: true, name: f.name } : {})}
-            onValueChange={(x) => {
-              if (x === "") return;
-              set(f.name, x === NONE ? null : x);
-            }}
-          >
-            <SelectTrigger id={id}>
-              <SelectValue placeholder="–" />
-            </SelectTrigger>
-            <SelectContent>
-              {!f.required && <SelectItem value={NONE}>–</SelectItem>}
-              {[
-                ...(f.options ?? []),
-                ...(added[f.name] ?? []).filter(
-                  (a) => !f.options?.some((o) => o.value === a.value),
-                ),
-              ].map((o) => (
-                <SelectItem key={o.value} value={o.value}>
-                  {o.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        ) : (f.type === "date" || f.type === "time") &&
-          !f.required &&
-          (v === null || v === undefined || v === "") &&
-          !shown.has(f.name) ? (
-          <Button
-            id={id}
-            type="button"
-            variant="outline"
-            className="justify-start font-normal text-muted-foreground"
-            onClick={() => setShown((s) => new Set(s).add(f.name))}
-          >
-            <Plus data-icon="inline-start" />{" "}
-            {f.type === "date" ? tr("entity_dialog.add_date") : tr("entity_dialog.add_time")}
-          </Button>
-        ) : (f.type === "date" || f.type === "time") && !f.required ? (
-          <div className="flex gap-1">
-            <Input
-              id={id}
-              type={f.type}
-              autoFocus={shown.has(f.name) && !v}
-              value={v === null || v === undefined ? "" : String(v)}
-              onChange={(e) => set(f.name, e.target.value)}
-            />
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              aria-label={tr("entity_dialog.clear")}
-              onClick={() => {
-                set(f.name, null);
-                setShown((s) => {
-                  const n = new Set(s);
-                  n.delete(f.name);
-                  return n;
-                });
-              }}
-            >
-              ×
-            </Button>
-          </div>
-        ) : (
-          <Input
-            id={id}
-            type={f.type ?? "text"}
-            step={f.type === "number" ? "0.01" : undefined}
-            required={f.required}
-            value={v === null || v === undefined ? "" : String(v)}
-            onChange={(e) => set(f.name, e.target.value)}
-            list={f.suggestions ? `${id}-list` : undefined}
-          />
-        )}
-      </div>
-    );
-  };
+  const renderField = (field: Field) => (
+    <EntityField
+      key={field.name}
+      field={field}
+      value={values[field.name]}
+      addPlaceholder={
+        field.type === "select" ? (field.addLabel ?? QUICK_ADD[field.name]?.label) : undefined
+      }
+      busy={busy}
+      added={added[field.name] ?? []}
+      adding={adding === field.name}
+      newName={newName}
+      shown={shown.has(field.name)}
+      createPending={create.isPending}
+      onChange={set}
+      onStartAdding={() => {
+        setAdding(field.name);
+        setNewName("");
+      }}
+      onStopAdding={() => setAdding(null)}
+      onNewNameChange={setNewName}
+      onAddNew={() => void addNew(field.name)}
+      onShownChange={(isShown) =>
+        setShown((current) => {
+          const next = new Set(current);
+          if (isShown) next.add(field.name);
+          else next.delete(field.name);
+          return next;
+        })
+      }
+    />
+  );
 
   return (
     <>

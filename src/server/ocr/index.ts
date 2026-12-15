@@ -86,7 +86,11 @@ type PageResult = { text: string; alternate: string | null };
  * Reads an image with automatic layout analysis. If `secondPass` asks for it, the image is
  * read again as one uniform block (PSM 6), which keeps receipt label/amount columns together.
  */
-async function recognizeImage(image: Buffer, worker: OcrWorker, secondPass?: SecondPass): Promise<PageResult> {
+async function recognizeImage(
+  image: Buffer,
+  worker: OcrWorker,
+  secondPass?: SecondPass,
+): Promise<PageResult> {
   const text = (await worker.recognize(image)).data.text.trim();
   if (!text || !secondPass?.(text)) return { text, alternate: null };
   await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
@@ -107,7 +111,11 @@ function textFromContent(items: { str?: string; hasEOL?: boolean }[]): string {
 
 type PdfDocument = Awaited<ReturnType<typeof openPdf>>["pdf"];
 type PdfPage = Awaited<ReturnType<PdfDocument["getPage"]>>;
-const IMAGE_OPS = new Set<number>([OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageXObjectRepeat]);
+const IMAGE_OPS = new Set<number>([
+  OPS.paintImageXObject,
+  OPS.paintInlineImageXObject,
+  OPS.paintImageXObjectRepeat,
+]);
 
 async function renderPage(page: PdfPage): Promise<Buffer> {
   const viewport = page.getViewport({ scale: 1 });
@@ -131,7 +139,8 @@ async function xmlAttachments(pdf: PdfDocument): Promise<string[]> {
     for (const [id, attachment] of attachments ?? []) {
       if (!/\.xml$/i.test(attachment.filename)) continue;
       const content = attachment.content ?? (await pdf.getAttachmentContent(id));
-      if (content && content.length <= 5 * 1024 * 1024) out.push(new TextDecoder("utf-8").decode(content));
+      if (content && content.length <= 5 * 1024 * 1024)
+        out.push(new TextDecoder("utf-8").decode(content));
     }
     return out;
   } catch {
@@ -143,7 +152,13 @@ async function recognizePdf(
   bytes: Uint8Array,
   worker: OcrWorker,
   secondPass?: SecondPass,
-): Promise<{ text: string; pages: { page: number; text: string }[]; codes: string[]; xml: string[]; alternates: string[] }> {
+): Promise<{
+  text: string;
+  pages: { page: number; text: string }[];
+  codes: string[];
+  xml: string[];
+  alternates: string[];
+}> {
   const { pdf, destroy } = await openPdf(bytes);
   try {
     const pages: { page: number; text: string }[] = [];
@@ -161,13 +176,18 @@ async function recognizePdf(
         const image = await renderPage(page);
         codes.push(...(await decodeQrCodes(image)));
         // Totals are usually on the last page; a second pass on every page would be slow.
-        const result = await recognizeImage(image, worker, number === pdf.numPages ? secondPass : undefined);
+        const result = await recognizeImage(
+          image,
+          worker,
+          number === pdf.numPages ? secondPass : undefined,
+        );
         text = result.text;
         if (result.alternate) alternates.push(result.alternate);
       } else {
         // Text PDFs can still carry a payment QR code (GiroCode) as an image.
         const operators = await page.getOperatorList();
-        if (operators.fnArray.some((fn) => IMAGE_OPS.has(fn))) codes.push(...(await decodeQrCodes(await renderPage(page))));
+        if (operators.fnArray.some((fn) => IMAGE_OPS.has(fn)))
+          codes.push(...(await decodeQrCodes(await renderPage(page))));
       }
       pages.push({ page: number, text });
       page.cleanup();
@@ -224,7 +244,11 @@ export async function processDocument(
         return { provider: "tesseract", ...result, tables: null, warnings: [] };
       }
       const codes = input.mime === "image/tiff" ? [] : await decodeQrCodes(input.bytes);
-      const { text, alternate } = await recognizeImage(Buffer.from(input.bytes), worker, options.secondPass);
+      const { text, alternate } = await recognizeImage(
+        Buffer.from(input.bytes),
+        worker,
+        options.secondPass,
+      );
       if (!text) throw new OcrError("emptyText");
       return {
         provider: "tesseract",

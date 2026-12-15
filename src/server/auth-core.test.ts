@@ -15,13 +15,19 @@ describe("OIDC login", () => {
     expect(decideOidcLogin(undefined, undefined)).toEqual({ action: "create-pending" });
   });
   it("known subject logs in", () => {
-    expect(decideOidcLogin({ ...member, oidc_sub: "s1" }, member)).toEqual({ action: "login", id: "u1" });
+    expect(decideOidcLogin({ ...member, oidc_sub: "s1" }, member)).toEqual({
+      action: "login",
+      id: "u1",
+    });
   });
   it("matching e-mail links to the existing account", () => {
     expect(decideOidcLogin(undefined, member)).toEqual({ action: "link", id: "u1" });
   });
   it("matching e-mail relinks an account bound to an older subject", () => {
-    expect(decideOidcLogin(undefined, { ...member, oidc_sub: "old" })).toEqual({ action: "link", id: "u1" });
+    expect(decideOidcLogin(undefined, { ...member, oidc_sub: "old" })).toEqual({
+      action: "link",
+      id: "u1",
+    });
   });
   it("matching e-mail replaces a pending duplicate from an earlier login", () => {
     const pending = { id: "p1", role: "pending" as const, oidc_sub: "s1" };
@@ -40,8 +46,11 @@ describe("data access", () => {
 
 import { lastAdminError } from "./auth-core";
 describe("last admin protection", () => {
-  it("blocks demoting the only admin", () => expect(lastAdminError("admin", "member", 1)).not.toBeNull());
-  it("blocks deleting the only admin", () => expect(lastAdminError("admin", null, 1)).not.toBeNull());
-  it("allows demoting when another admin exists", () => expect(lastAdminError("admin", "member", 2)).toBeNull());
+  it("blocks demoting the only admin", () =>
+    expect(lastAdminError("admin", "member", 1)).not.toBeNull());
+  it("blocks deleting the only admin", () =>
+    expect(lastAdminError("admin", null, 1)).not.toBeNull());
+  it("allows demoting when another admin exists", () =>
+    expect(lastAdminError("admin", "member", 2)).toBeNull());
   it("allows changing non-admins", () => expect(lastAdminError("member", null, 1)).toBeNull());
 });

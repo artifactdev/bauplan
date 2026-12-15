@@ -5,18 +5,27 @@ function eurFmt(cents: boolean) {
   const key = `${currentLocale()}|${cents}`;
   let f = fmtCache.get(key);
   if (!f) {
-    f = new Intl.NumberFormat(currentLocale(), { style: "currency", currency: "EUR", ...(cents ? {} : { maximumFractionDigits: 0 }) });
+    f = new Intl.NumberFormat(currentLocale(), {
+      style: "currency",
+      currency: "EUR",
+      ...(cents ? {} : { maximumFractionDigits: 0 }),
+    });
     fmtCache.set(key, f);
   }
   return f;
 }
 
-export const eur = (n: number | null | undefined, cents = false) => eurFmt(cents).format(Number(n ?? 0));
+export const eur = (n: number | null | undefined, cents = false) =>
+  eurFmt(cents).format(Number(n ?? 0));
 
 export function fmtDate(d: string | null | undefined) {
   if (!d) return "–";
   const [y = 0, m = 1, day = 1] = d.slice(0, 10).split("-").map(Number);
-  return new Intl.DateTimeFormat(currentLocale(), { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(y, m - 1, day));
+  return new Intl.DateTimeFormat(currentLocale(), {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).format(new Date(y, m - 1, day));
 }
 
 export function todayISO() {

@@ -70,7 +70,10 @@ function SetupPage() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (password !== password2) { toast.error(tr("setup.passwords_not_match")); return; }
+    if (password !== password2) {
+      toast.error(tr("setup.passwords_not_match"));
+      return;
+    }
     setBusy(true);
     try {
       await runSetup({ data: { name, email, password } });
@@ -88,9 +91,7 @@ function SetupPage() {
           <Hammer className="h-5 w-5 text-primary" /> {tr("shared.bauplan")}
         </div>
         <h1 className="mt-6 text-2xl font-semibold">{tr("setup.welcome_first_run_setup")}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {tr("setup.no_account_yet_create")}
-        </p>
+        <p className="mt-1 text-sm text-muted-foreground">{tr("setup.no_account_yet_create")}</p>
         <section className="mt-6 rounded-lg border p-4">
           <h2 className="font-medium">{tr("setup.import_backup_before_creating")}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -125,17 +126,39 @@ function SetupPage() {
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="e">{tr("shared.email")}</Label>
-            <Input id="e" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+            <Input
+              id="e"
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="p">{tr("setup.password_min_8_characters")}</Label>
-            <Input id="p" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
+            <Input
+              id="p"
+              type="password"
+              required
+              minLength={8}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="p2">{tr("setup.repeat_password")}</Label>
-            <Input id="p2" type="password" required minLength={8} value={password2} onChange={(e) => setPassword2(e.target.value)} />
+            <Input
+              id="p2"
+              type="password"
+              required
+              minLength={8}
+              value={password2}
+              onChange={(e) => setPassword2(e.target.value)}
+            />
           </div>
-          <Button type="submit" disabled={busy}>{tr("setup.create_admin_account")}</Button>
+          <Button type="submit" disabled={busy}>
+            {tr("setup.create_admin_account")}
+          </Button>
         </form>
       </div>
     </div>

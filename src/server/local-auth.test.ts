@@ -21,7 +21,10 @@ afterAll(() => {
 
 describe("own password change", () => {
   it("requires the current password and ends other sessions", async () => {
-    const id = await la.createInitialAdmin({ email: "admin@example.test", password: "old-password" });
+    const id = await la.createInitialAdmin({
+      email: "admin@example.test",
+      password: "old-password",
+    });
     const current = await la.createSession(id);
     const other = await la.createSession(id);
 
@@ -46,15 +49,27 @@ describe("own password change", () => {
 
 describe("OIDC account matching", () => {
   it("links by e-mail even if the provider does not mark it verified", async () => {
-    const id = await la.createUser({ email: "member@example.test", password: "password1", role: "member" });
-    const user = await la.upsertOidcUser({ sub: "sub-1", email: "Member@Example.test", email_verified: false });
+    const id = await la.createUser({
+      email: "member@example.test",
+      password: "password1",
+      role: "member",
+    });
+    const user = await la.upsertOidcUser({
+      sub: "sub-1",
+      email: "Member@Example.test",
+      email_verified: false,
+    });
     expect(user.id).toBe(id);
     expect(user.oidc_sub).toBe("sub-1");
   });
 
   it("relinks to a new subject and replaces an earlier pending duplicate", async () => {
     const id = (await la.listUsers()).find((u) => u.email === "member@example.test")!.id;
-    const duplicate = await la.createUser({ email: "sub-2@oidc.local", role: "pending", oidc_sub: "sub-2" });
+    const duplicate = await la.createUser({
+      email: "sub-2@oidc.local",
+      role: "pending",
+      oidc_sub: "sub-2",
+    });
     const user = await la.upsertOidcUser({ sub: "sub-2", email: "member@example.test" });
     expect(user.id).toBe(id);
     expect(user.oidc_sub).toBe("sub-2");
