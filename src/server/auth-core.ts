@@ -11,8 +11,14 @@ function unhex(s: string) {
 }
 
 async function pbkdf2(password: string, salt: Uint8Array, iter: number) {
-  const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
-  return crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: salt as BufferSource, iterations: iter }, key, 256);
+  const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, [
+    "deriveBits",
+  ]);
+  return crypto.subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", salt: salt as BufferSource, iterations: iter },
+    key,
+    256,
+  );
 }
 
 export async function hashPassword(password: string): Promise<string> {
@@ -20,13 +26,17 @@ export async function hashPassword(password: string): Promise<string> {
   return `pbkdf2$${ITER}$${hex(salt)}$${hex(await pbkdf2(password, salt, ITER))}`;
 }
 
-export async function verifyPassword(password: string, stored: string | null | undefined): Promise<boolean> {
+export async function verifyPassword(
+  password: string,
+  stored: string | null | undefined,
+): Promise<boolean> {
   if (!stored) return false;
   const [kind, iter, salt, hash] = stored.split("$");
   if (kind !== "pbkdf2" || !iter || !salt || !hash) return false;
   const got = hex(await pbkdf2(password, unhex(salt), Number(iter)));
   let diff = got.length ^ hash.length;
-  for (let i = 0; i < Math.min(got.length, hash.length); i++) diff |= got.charCodeAt(i) ^ hash.charCodeAt(i);
+  for (let i = 0; i < Math.min(got.length, hash.length); i++)
+    diff |= got.charCodeAt(i) ^ hash.charCodeAt(i);
   return diff === 0;
 }
 
@@ -40,7 +50,10 @@ export async function sha256(s: string) {
 
 export async function pkceChallenge(verifier: string) {
   const d = new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(verifier)));
-  return btoa(String.fromCharCode(...d)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return btoa(String.fromCharCode(...d))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
 }
 
 export type Role = "admin" | "member" | "pending";
@@ -53,7 +66,10 @@ type Known = { id: string; role: Role; oidc_sub: string | null } | undefined;
  * Unknown people get a pending account that an admin must approve before they
  * can see any data.
  */
-export function decideOidcLogin(bySub: Known, byEmail: Known):
+export function decideOidcLogin(
+  bySub: Known,
+  byEmail: Known,
+):
   | { action: "login"; id: string }
   | { action: "link"; id: string; replaces?: string }
   | { action: "create-pending" } {
@@ -70,7 +86,11 @@ export function canAccessData(role: Role | null | undefined) {
 }
 
 /** Error when a change would leave no admin (newRole null = delete), else null. */
-export function lastAdminError(currentRole: string | null | undefined, newRole: string | null, adminCount: number): string | null {
+export function lastAdminError(
+  currentRole: string | null | undefined,
+  newRole: string | null,
+  adminCount: number,
+): string | null {
   if (currentRole !== "admin" || newRole === "admin" || adminCount > 1) return null;
   return newRole === null
     ? "Der letzte Admin kann nicht gelöscht werden. Ernenne zuerst eine andere Person zum Admin."

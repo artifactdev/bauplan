@@ -76,8 +76,13 @@ async function mixedPdf(): Promise<Uint8Array> {
 /** PNG with a QR code, generated locally by the ZXing writer. */
 async function qrPng(text: string): Promise<Uint8Array> {
   const writer = await import("zxing-wasm/writer");
-  const file = await readFile(createRequire(import.meta.url).resolve("zxing-wasm/writer/zxing_writer.wasm"));
-  const wasmBinary = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer;
+  const file = await readFile(
+    createRequire(import.meta.url).resolve("zxing-wasm/writer/zxing_writer.wasm"),
+  );
+  const wasmBinary = file.buffer.slice(
+    file.byteOffset,
+    file.byteOffset + file.byteLength,
+  ) as ArrayBuffer;
   await writer.prepareZXingModule({ overrides: { wasmBinary }, fireImmediately: true });
   const { image } = await writer.writeBarcode(text, { format: "QRCode", scale: 6 });
   return new Uint8Array(await image!.arrayBuffer());
@@ -270,12 +275,16 @@ describe("local image and PDF recognition", () => {
 
   it("reads the image a second time as one text block only when asked", async () => {
     await installModels();
-    tesseract.recognize.mockResolvedValueOnce({ data: { text: "Summe 2B,9B" } }).mockResolvedValueOnce({ data: { text: "Summe 28,98" } });
+    tesseract.recognize
+      .mockResolvedValueOnce({ data: { text: "Summe 2B,9B" } })
+      .mockResolvedValueOnce({ data: { text: "Summe 28,98" } });
     const secondPass = vi.fn(() => true);
     const result = await processDocument(config, sample, { secondPass });
     expect(secondPass).toHaveBeenCalledWith("Summe 2B,9B");
     expect(result).toMatchObject({ text: "Summe 2B,9B", alternates: ["Summe 28,98"] });
-    expect(tesseract.setParameters.mock.calls.map(([p]) => p.tessedit_pageseg_mode).slice(-2)).toEqual(["6", "3"]);
+    expect(
+      tesseract.setParameters.mock.calls.map(([p]) => p.tessedit_pageseg_mode).slice(-2),
+    ).toEqual(["6", "3"]);
 
     tesseract.recognize.mockClear();
     const plain = await processDocument(config, sample, { secondPass: () => false });
@@ -296,11 +305,19 @@ describe("local image and PDF recognition", () => {
   it("returns XML attachments of e-invoice PDFs", async () => {
     await installModels();
     const pdf = await PDFDocument.load(await textPdf());
-    await pdf.attach(new TextEncoder().encode("<Invoice><IssueDate>2026-02-03</IssueDate></Invoice>"), "xrechnung.xml", {
-      mimeType: "application/xml",
-    });
+    await pdf.attach(
+      new TextEncoder().encode("<Invoice><IssueDate>2026-02-03</IssueDate></Invoice>"),
+      "xrechnung.xml",
+      {
+        mimeType: "application/xml",
+      },
+    );
     await pdf.attach(new TextEncoder().encode("ignored"), "notes.txt", { mimeType: "text/plain" });
-    const result = await processDocument(config, { bytes: await pdf.save(), mime: "application/pdf", name: "e.pdf" });
+    const result = await processDocument(config, {
+      bytes: await pdf.save(),
+      mime: "application/pdf",
+      name: "e.pdf",
+    });
     expect(result.xml).toEqual(["<Invoice><IssueDate>2026-02-03</IssueDate></Invoice>"]);
     expect(result.codes).toEqual([]);
   });

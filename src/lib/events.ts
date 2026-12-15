@@ -1,5 +1,10 @@
 /** Multi-day calendar entries: end date and times are optional. */
-export type EventRange = { event_date: string; end_date?: string | null; start_time?: string | null; end_time?: string | null };
+export type EventRange = {
+  event_date: string;
+  end_date?: string | null;
+  start_time?: string | null;
+  end_time?: string | null;
+};
 
 export function eventEnd(e: EventRange) {
   return e.end_date && e.end_date > e.event_date ? e.end_date : e.event_date;
@@ -13,7 +18,8 @@ export function coversDay(e: EventRange, day: string) {
 export function rangeError(e: EventRange): string | null {
   if (e.end_date && e.end_date < e.event_date) return "Das Enddatum liegt vor dem Startdatum.";
   const sameDay = !e.end_date || e.end_date === e.event_date;
-  if (sameDay && e.start_time && e.end_time && e.end_time < e.start_time) return "Die Endzeit liegt vor der Startzeit.";
+  if (sameDay && e.start_time && e.end_time && e.end_time < e.start_time)
+    return "Die Endzeit liegt vor der Startzeit.";
   return null;
 }
 

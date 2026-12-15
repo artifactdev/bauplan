@@ -21,7 +21,12 @@ export function ProjectDialog({
       fields={[
         { name: "name", label: tr("shared.project_name"), required: true, full: true },
         { name: "address", label: tr("shared.address"), full: true },
-        { name: "total_budget", label: tr("shared.total_budget_2"), type: "number", required: true },
+        {
+          name: "total_budget",
+          label: tr("shared.total_budget_2"),
+          type: "number",
+          required: true,
+        },
         { name: "start_date", label: tr("project_dialog.start"), type: "date" },
         { name: "end_date", label: tr("project_dialog.planned_end"), type: "date" },
       ]}

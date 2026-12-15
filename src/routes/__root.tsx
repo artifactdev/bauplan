@@ -16,7 +16,12 @@ import { useEffect, type ReactNode } from "react";
 import { toast } from "sonner";
 import { logoutLocal } from "@/lib/auth.functions";
 import { clearPendingOfflineLogout, hasPendingOfflineLogout } from "@/lib/offline-store";
-import { isChunkLoadError, markUpdateReady, registerServiceWorker, reloadForUpdate } from "@/lib/sw-update";
+import {
+  isChunkLoadError,
+  markUpdateReady,
+  registerServiceWorker,
+  reloadForUpdate,
+} from "@/lib/sw-update";
 
 import appCss from "../styles.css?url";
 import { Toaster } from "@/components/ui/sonner";
@@ -29,9 +34,7 @@ function NotFoundComponent() {
       <div className="max-w-md text-center">
         <h1 className="text-7xl font-bold text-foreground">404</h1>
         <h2 className="mt-4 text-xl font-semibold text-foreground">{tr("app.page_not_found")}</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          {tr("app.page_looking_not_exist")}
-        </p>
+        <p className="mt-2 text-sm text-muted-foreground">{tr("app.page_looking_not_exist")}</p>
         <div className="mt-6">
           <Link
             to="/"
@@ -59,9 +62,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
         <h1 className="text-xl font-semibold tracking-tight text-foreground">
           {tr("app.page_failed_load")}
         </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          {tr("app.something_went_wrong_end")}
-        </p>
+        <p className="mt-2 text-sm text-muted-foreground">{tr("app.something_went_wrong_end")}</p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
             onClick={() => {
@@ -93,17 +94,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: tr("app.bauplan_renovation_under_control") },
       {
         name: "description",
-        content: tr(
-          "app.budget_quotes_documents_tasks",
-        ),
+        content: tr("app.budget_quotes_documents_tasks"),
       },
       { name: "theme-color", content: "#f8f7f4" },
       { property: "og:title", content: tr("app.bauplan_renovation_under_control") },
       {
         property: "og:description",
-        content: tr(
-          "app.budget_quotes_documents_tasks",
-        ),
+        content: tr("app.budget_quotes_documents_tasks"),
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -152,11 +149,7 @@ function RootComponent() {
         await logoutLocal();
         clearPendingOfflineLogout();
       } catch (error) {
-        toast.error(
-          error instanceof Error
-            ? error.message
-            : tr("shared.not_complete_sign_out"),
-        );
+        toast.error(error instanceof Error ? error.message : tr("shared.not_complete_sign_out"));
       }
     };
     window.addEventListener("online", finishOfflineLogout);

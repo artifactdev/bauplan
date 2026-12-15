@@ -8,7 +8,8 @@ export const Route = createFileRoute("/api/oidc/login")({
         const la = await import("@/server/local-auth");
         const { randomToken, pkceChallenge } = await import("@/server/auth-core");
         const s = await la.getOidcSettings();
-        if (!s.enabled || !s.issuer || !s.client_id) return new Response("OIDC ist nicht eingerichtet", { status: 400 });
+        if (!s.enabled || !s.issuer || !s.client_id)
+          return new Response("OIDC ist nicht eingerichtet", { status: 400 });
         const meta = await la.discover(s.issuer);
         const state = randomToken(16);
         const verifier = randomToken(32);
@@ -26,7 +27,10 @@ export const Route = createFileRoute("/api/oidc/login")({
         const secure = origin.startsWith("https") ? "; Secure" : "";
         return new Response(null, {
           status: 302,
-          headers: { location: url.toString(), "set-cookie": `bp_oidc=${state}.${verifier}; Path=/api/oidc; HttpOnly; SameSite=Lax; Max-Age=600${secure}` },
+          headers: {
+            location: url.toString(),
+            "set-cookie": `bp_oidc=${state}.${verifier}; Path=/api/oidc; HttpOnly; SameSite=Lax; Max-Age=600${secure}`,
+          },
         });
       },
     },

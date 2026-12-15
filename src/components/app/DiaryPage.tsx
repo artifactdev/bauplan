@@ -20,13 +20,11 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Empty, PageHeader } from "@/components/app/ui-bits";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -49,7 +47,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { useFileUrl } from "@/components/app/doc-open";
 import { useMutations, useWorkspace } from "@/hooks/use-workspace";
 import { tr } from "@/i18n";
 import { getDiaryWeather } from "@/lib/data.functions";
@@ -77,27 +74,20 @@ import { MAX_DIARY_MEDIA_MB } from "@/lib/limits";
 import type { DiaryEntry, DiaryMedia } from "@/lib/schema";
 import { cn } from "@/lib/utils";
 import { eur, fmtDate } from "@/lib/format";
-import { normalizeLegacyExpense } from "@/lib/expenses";
 import { DiaryTimelineNav } from "./DiaryTimelineNav";
 import { ImageGallery } from "./ImageGallery";
+import {
+  DiaryMediaItem,
+  EntryText,
+  RecordPicker,
+  WeatherSummary,
+  type RecordPickerGroup,
+} from "./diary/DiaryDisplay";
+import { DiaryEditorDialog, type DiaryDraft } from "./diary/DiaryEditorDialog";
 import { groupDiaryEntries, nearestDiaryEntry } from "@/lib/diary";
 
 const DIARY_BATCH_SIZE = 40;
 
-type Draft = {
-  entry_date: string;
-  title: string;
-  weather_snapshot: DiaryWeather | null;
-  work_done: string;
-  progress: string;
-  issues: string;
-  task_ids: string[];
-  subtask_links: DiarySubtaskLink[];
-  event_ids: string[];
-  trade_ids: string[];
-  offer_ids: string[];
-  payment_ids: string[];
-};
 const EMPTY_AUTO_LINKS: DiarySuggestions = {
   task_ids: [],
   subtask_links: [],
@@ -111,7 +101,7 @@ const localDate = () => {
   return date.toISOString().slice(0, 10);
 };
 
-function emptyDraft(): Draft {
+function emptyDraft(): DiaryDraft {
   return {
     entry_date: localDate(),
     title: "",
@@ -128,7 +118,7 @@ function emptyDraft(): Draft {
   };
 }
 
-function draftFromEntry(entry: DiaryEntry): Draft {
+function draftFromEntry(entry: DiaryEntry): DiaryDraft {
   return {
     entry_date: entry.entry_date,
     title: entry.title,
@@ -145,118 +135,6 @@ function draftFromEntry(entry: DiaryEntry): Draft {
   };
 }
 
-function WeatherSummary({ weather }: { weather: DiaryWeather }) {
-  return (
-    <div className="rounded-lg bg-muted/60 p-3 text-sm">
-      <p className="font-medium">{tr(diaryConditionKey(weather.code), { code: weather.code })}</p>
-      {(weather.temperatureMin !== null || weather.temperatureMax !== null) && (
-        <p className="text-muted-foreground">
-          {tr("diary.temperature_range", {
-            min: weather.temperatureMin ?? "–",
-            max: weather.temperatureMax ?? "–",
-          })}
-        </p>
-      )}
-      {weather.precipitation !== null && (
-        <p className="text-muted-foreground">
-          {tr("diary.precipitation", { value: weather.precipitation })}
-        </p>
-      )}
-      <p className="mt-2 flex flex-wrap gap-2 text-xs">
-        <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="underline">
-          {tr("diary.weather_attribution")}
-        </a>
-        <a
-          href="https://creativecommons.org/licenses/by/4.0/"
-          target="_blank"
-          rel="noreferrer"
-          className="underline"
-        >
-          {tr("diary.weather_license")}
-        </a>
-      </p>
-    </div>
-  );
-}
-
-function DiaryMediaItem({
-  media,
-  onOpen,
-  onRemove,
-  removing,
-}: {
-  media: DiaryMedia;
-  onOpen: () => void;
-  onRemove: () => void;
-  removing: boolean;
-}) {
-  const src = useFileUrl(media.storage_path);
-  const pending = media.storage_path?.startsWith("offline:") ?? false;
-  const isImage = media.mime_type?.startsWith("image/") ?? false;
-  const isVideo = media.mime_type?.startsWith("video/") ?? false;
-  return (
-    <li className="min-w-0 overflow-hidden rounded-lg border">
-      {src && isImage && (
-        <Button
-          type="button"
-          variant="ghost"
-          className="block h-auto w-full cursor-zoom-in rounded-none p-0"
-          aria-label={tr("diary.open_photo", { name: media.name })}
-          onClick={onOpen}
-        >
-          <img
-            src={src}
-            alt={media.name}
-            className="aspect-[4/3] w-full object-cover"
-            loading="lazy"
-          />
-        </Button>
-      )}
-      {src && isVideo && (
-        <video
-          src={src}
-          controls
-          preload="metadata"
-          className="aspect-[4/3] w-full bg-black object-contain"
-        />
-      )}
-      <div className="flex items-center gap-2 p-2">
-        {src && !isImage && !isVideo && (
-          <a
-            href={src}
-            target="_blank"
-            rel="noreferrer"
-            className="min-w-0 flex-1 truncate underline"
-          >
-            {media.name}
-          </a>
-        )}
-        {(!src || isImage || isVideo) && (
-          <span className="min-w-0 flex-1 truncate text-sm">{media.name}</span>
-        )}
-        {pending && (
-          <span className="text-xs text-muted-foreground">{tr("diary.media_pending")}</span>
-        )}
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              disabled={removing}
-              aria-label={tr("diary.media_remove", { name: media.name })}
-              onClick={onRemove}
-            >
-              <Trash2 aria-hidden="true" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{tr("diary.media_remove", { name: media.name })}</TooltipContent>
-        </Tooltip>
-      </div>
-    </li>
-  );
-}
-
 export function DiaryPage() {
   const { i18n } = useTranslation();
   const { ws, projectId, isLoading } = useWorkspace();
@@ -265,7 +143,7 @@ export function DiaryPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [detailEntryId, setDetailEntryId] = useState<string | null>(null);
   const [wizardStep, setWizardStep] = useState<"report" | "media" | null>(null);
-  const [draft, setDraft] = useState<Draft>(emptyDraft);
+  const [draft, setDraft] = useState<DiaryDraft>(emptyDraft);
   const [weatherLoading, setWeatherLoading] = useState(false);
   const [deletion, setDeletion] = useState<
     { kind: "entry"; entry: DiaryEntry } | { kind: "media"; media: DiaryMedia } | null
@@ -609,7 +487,6 @@ export function DiaryPage() {
     }
   };
 
-  const mediaInputId = "diary-media-upload";
   const project = ws.projects.find((item) => item.id === projectId);
   const mediaForEntry = (entryId: string) =>
     ws.diary_media.filter((media) => media.diary_entry_id === entryId);
@@ -782,364 +659,41 @@ export function DiaryPage() {
               </>
             }
           />
-          <Dialog
-            open={formOpen}
-            onOpenChange={(open) => {
-              if (!busy) setFormOpen(open);
+          <DiaryEditorDialog
+            state={{
+              formOpen,
+              busy,
+              editingId,
+              wizardStep,
+              draft,
+              weatherLoading,
+              uploading,
+              tooManyLinks,
             }}
-          >
-            <DialogContent
-              className="flex max-h-[calc(100dvh-2rem)] max-w-[calc(100%-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl"
-              closeLabel={tr("diary.close_form")}
-              closeDisabled={busy}
-              onInteractOutside={(event) => event.preventDefault()}
-              onOpenAutoFocus={(event) => {
-                event.preventDefault();
-                if (wizardStep) stepHeading.current?.focus();
-                else editorHeading.current?.focus();
-              }}
-              onCloseAutoFocus={(event) => {
-                event.preventDefault();
-                editorTrigger.current?.focus();
-              }}
-            >
-              <DialogHeader className="shrink-0 border-b px-5 py-5 pr-12 text-left">
-                <DialogTitle ref={editorHeading} tabIndex={-1}>
-                  {wizardStep ? tr("diary.new_entry") : tr("diary.edit_entry")}
-                </DialogTitle>
-                <DialogDescription>{tr("diary.editor_help")}</DialogDescription>
-              </DialogHeader>
-              <div className="min-h-0 overflow-y-auto p-5">
-                {wizardStep && (
-                  <ol className="mb-4 flex flex-wrap gap-2 text-sm">
-                    {(["report", "media"] as const).map((step, index) => (
-                      <li
-                        key={step}
-                        aria-current={wizardStep === step ? "step" : undefined}
-                        className={cn(
-                          "rounded-md px-3 py-2",
-                          wizardStep === step ? "bg-muted font-medium" : "text-muted-foreground",
-                        )}
-                      >
-                        {index + 1}. {tr(`diary.step_${step}`)}
-                      </li>
-                    ))}
-                  </ol>
-                )}
-                {wizardStep && (
-                  <h3 ref={stepHeading} tabIndex={-1} className="mb-3 font-medium">
-                    {tr(`diary.step_${wizardStep}`)}
-                  </h3>
-                )}
-                <form
-                  id="diary-entry-form"
-                  className="grid gap-4"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    if (wizardStep !== "media") void save();
-                  }}
-                >
-                  {wizardStep !== "media" && (
-                    <>
-                      <div className="grid w-full max-w-48 gap-1.5">
-                        <Label htmlFor="diary-entry-date">{tr("diary.entry_date")}</Label>
-                        <Input
-                          id="diary-entry-date"
-                          type="date"
-                          required
-                          value={draft.entry_date}
-                          onChange={(event) => changeDate(event.target.value)}
-                        />
-                      </div>
-                      <div className="grid gap-1.5">
-                        <Label htmlFor="diary-entry-title">{tr("diary.entry_title")}</Label>
-                        <Input
-                          id="diary-entry-title"
-                          maxLength={160}
-                          required
-                          value={draft.title}
-                          onChange={(event) =>
-                            setDraft((current) => ({ ...current, title: event.target.value }))
-                          }
-                        />
-                      </div>
-                      <div className="grid gap-1.5">
-                        <Label htmlFor="diary-work-done">{tr("diary.work_done")}</Label>
-                        <Textarea
-                          id="diary-work-done"
-                          rows={3}
-                          maxLength={10_000}
-                          value={draft.work_done}
-                          onChange={(event) =>
-                            setDraft((current) => ({ ...current, work_done: event.target.value }))
-                          }
-                        />
-                      </div>
-                      <div className="grid gap-1.5">
-                        <Label htmlFor="diary-progress">{tr("diary.progress")}</Label>
-                        <Textarea
-                          id="diary-progress"
-                          rows={2}
-                          maxLength={10_000}
-                          value={draft.progress}
-                          onChange={(event) =>
-                            setDraft((current) => ({ ...current, progress: event.target.value }))
-                          }
-                        />
-                      </div>
-                      <div className="grid gap-1.5">
-                        <Label htmlFor="diary-issues">{tr("diary.issues")}</Label>
-                        <Textarea
-                          id="diary-issues"
-                          rows={2}
-                          maxLength={10_000}
-                          value={draft.issues}
-                          onChange={(event) =>
-                            setDraft((current) => ({ ...current, issues: event.target.value }))
-                          }
-                        />
-                      </div>
-                      <Alert role="status">
-                        <CheckCheck className="size-4" />
-                        <AlertDescription>
-                          <p>
-                            {tr("diary.day_suggestions", {
-                              tasks: suggestions.task_ids.length,
-                              subtasks: suggestions.subtask_links.length,
-                              offers: suggestions.offer_ids.length,
-                              payments: suggestions.payment_ids.length,
-                            })}
-                          </p>
-                          <p className="mt-1 text-muted-foreground">
-                            {tr("diary.day_suggestions_help")}
-                          </p>
-                          {editingId && suggestionCount > 0 && (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              className="mt-2"
-                              onClick={() =>
-                                setDraft((current) => ({
-                                  ...current,
-                                  task_ids: [
-                                    ...new Set([...current.task_ids, ...suggestions.task_ids]),
-                                  ],
-                                  subtask_links: refreshDiarySuggestions(
-                                    current.subtask_links,
-                                    [],
-                                    suggestions.subtask_links,
-                                  ),
-                                  offer_ids: [
-                                    ...new Set([...current.offer_ids, ...suggestions.offer_ids]),
-                                  ],
-                                  payment_ids: [
-                                    ...new Set([
-                                      ...current.payment_ids,
-                                      ...suggestions.payment_ids,
-                                    ]),
-                                  ],
-                                }))
-                              }
-                            >
-                              {tr("diary.apply_day_suggestions")}
-                            </Button>
-                          )}
-                        </AlertDescription>
-                      </Alert>
-                      {tooManyLinks && (
-                        <Alert variant="destructive">
-                          <AlertDescription>{tr("diary.too_many_links")}</AlertDescription>
-                        </Alert>
-                      )}
-                      <section className="grid items-start gap-3 md:grid-cols-3">
-                        <RecordPicker
-                          id="diary-task-links"
-                          label={tr("diary.tasks")}
-                          values={draft.task_ids}
-                          rows={ws.tasks.map((item) => ({
-                            id: item.id,
-                            label: item.title,
-                            suggested: suggestions.task_ids.includes(item.id),
-                          }))}
-                          onChange={(values) => changeIds("task_ids", values)}
-                        />
-                        <RecordPicker
-                          id="diary-subtask-links"
-                          label={tr("diary.subtasks")}
-                          description={tr("diary.subtasks_help")}
-                          values={draft.subtask_links.map(diarySubtaskKey)}
-                          groups={subtaskGroups}
-                          onChange={(values) =>
-                            setDraft((current) => ({
-                              ...current,
-                              subtask_links: subtasks
-                                .filter((item) => values.includes(item.id))
-                                .map((item) => item.link),
-                            }))
-                          }
-                        />
-                        <RecordPicker
-                          id="diary-offer-links"
-                          label={tr("diary.offers")}
-                          values={draft.offer_ids}
-                          rows={ws.offers.map((item) => ({
-                            id: item.id,
-                            label: `${item.title || item.contractor} · ${fmtDate(item.offer_date)} · ${eur(item.amount, true)}`,
-                            suggested: suggestions.offer_ids.includes(item.id),
-                          }))}
-                          onChange={(values) => changeIds("offer_ids", values)}
-                        />
-                        <RecordPicker
-                          id="diary-payment-links"
-                          label={tr("diary.payments")}
-                          values={draft.payment_ids}
-                          rows={ws.expenses
-                            .filter(
-                              (item) =>
-                                normalizeLegacyExpense(item).status === "bezahlt" ||
-                                draft.payment_ids.includes(item.id),
-                            )
-                            .map((item) => ({
-                              id: item.id,
-                              label: `${item.title} · ${fmtDate(item.payment_date)} · ${eur(item.amount, true)}`,
-                              suggested: suggestions.payment_ids.includes(item.id),
-                            }))}
-                          onChange={(values) => changeIds("payment_ids", values)}
-                        />
-                        <RecordPicker
-                          id="diary-event-links"
-                          label={tr("diary.events")}
-                          values={draft.event_ids}
-                          rows={ws.events.map((item) => ({
-                            id: item.id,
-                            label: `${item.event_date} · ${item.title}`,
-                          }))}
-                          onChange={(values) => changeIds("event_ids", values)}
-                        />
-                        <RecordPicker
-                          id="diary-trade-links"
-                          label={tr("diary.trades")}
-                          values={draft.trade_ids}
-                          rows={ws.trades.map((item) => ({ id: item.id, label: item.name }))}
-                          onChange={(values) => changeIds("trade_ids", values)}
-                        />
-                      </section>
-                      <section className="grid gap-2">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <Label>{tr("diary.weather")}</Label>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            disabled={weatherLoading || !projectId}
-                            onClick={() => void loadWeather()}
-                          >
-                            <CloudSun data-icon="inline-start" />
-                            {weatherLoading
-                              ? tr("diary.weather_fetching")
-                              : tr("diary.weather_load")}
-                          </Button>
-                        </div>
-                        {draft.weather_snapshot && (
-                          <WeatherSummary weather={draft.weather_snapshot} />
-                        )}
-                        {!draft.weather_snapshot &&
-                          (project?.weather_latitude == null ||
-                          project.weather_longitude == null ? (
-                            <Link
-                              to="/einstellungen"
-                              className="text-xs text-muted-foreground underline"
-                            >
-                              {tr("diary.weather_location_required")}
-                            </Link>
-                          ) : (
-                            <p className="text-xs text-muted-foreground">
-                              {tr("diary.weather_no_data")}
-                            </p>
-                          ))}
-                      </section>
-                    </>
-                  )}
-                  {wizardStep === "media" && (
-                    <Alert role="status">
-                      <AlertDescription>{tr("diary.report_saved")}</AlertDescription>
-                    </Alert>
-                  )}
-                  {editingId && (wizardStep === null || wizardStep === "media") && (
-                    <section className="grid gap-3">
-                      <div>
-                        <Label htmlFor={mediaInputId}>{tr("diary.media")}</Label>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {tr("diary.media_help", { max: MAX_DIARY_MEDIA_MB })}
-                        </p>
-                      </div>
-                      <Input
-                        id={mediaInputId}
-                        type="file"
-                        multiple
-                        accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/heic,image/heif,video/mp4,video/webm,video/quicktime"
-                        disabled={busy}
-                        onChange={(event) => {
-                          void uploadMedia(event.currentTarget.files);
-                          event.currentTarget.value = "";
-                        }}
-                      />
-                      {uploading && (
-                        <p role="status" className="text-sm text-muted-foreground">
-                          {tr("diary.media_uploading")}
-                        </p>
-                      )}
-                      {mediaForEntry(editingId).length > 0 && (
-                        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                          {mediaForEntry(editingId).map((media) => (
-                            <DiaryMediaItem
-                              key={media.id}
-                              media={media}
-                              onOpen={() => openPhoto(media, draft.title)}
-                              removing={busy}
-                              onRemove={() => requestMediaDelete(media)}
-                            />
-                          ))}
-                        </ul>
-                      )}
-                    </section>
-                  )}
-                </form>
-              </div>
-              <DialogFooter className="shrink-0 justify-end border-t px-5 py-4">
-                {wizardStep === "media" ? (
-                  <>
-                    <Button
-                      key="back-to-report"
-                      type="button"
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() => setWizardStep("report")}
-                    >
-                      {tr("diary.back_to_report")}
-                    </Button>
-                    <Button type="button" disabled={busy} onClick={() => setFormOpen(false)}>
-                      {tr(
-                        editingId && mediaForEntry(editingId).length === 0
-                          ? "diary.finish_without_media"
-                          : "diary.finish",
-                      )}
-                    </Button>
-                  </>
-                ) : (
-                  <Button
-                    key="save-report"
-                    type="submit"
-                    form="diary-entry-form"
-                    disabled={busy || tooManyLinks}
-                  >
-                    {wizardStep ? tr("diary.save_and_continue") : tr("diary.update_entry")}
-                  </Button>
-                )}
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
+            data={{
+              ws,
+              project,
+              projectId,
+              suggestions,
+              suggestionCount,
+              subtasks,
+              subtaskGroups,
+            }}
+            actions={{
+              setFormOpen,
+              setWizardStep,
+              setDraft,
+              save,
+              changeDate,
+              loadWeather,
+              uploadMedia,
+              mediaForEntry,
+              openPhoto,
+              requestMediaDelete,
+              changeIds,
+            }}
+            refs={{ editorHeading, stepHeading, editorTrigger }}
+          />
           <Dialog
             open={detailEntry !== null}
             onOpenChange={(open) => {
@@ -1565,122 +1119,5 @@ export function DiaryPage() {
         />
       )}
     </TooltipProvider>
-  );
-}
-
-type RecordPickerRow = { id: string; label: string; suggested?: boolean };
-type RecordPickerGroup = { id: string; label: string; rows: RecordPickerRow[] };
-
-function RecordPicker({
-  id,
-  label,
-  description,
-  values,
-  rows = [],
-  groups,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  description?: string;
-  values: string[];
-  rows?: RecordPickerRow[];
-  groups?: RecordPickerGroup[];
-  onChange: (values: string[]) => void;
-}) {
-  const [query, setQuery] = useState("");
-  const normalizedQuery = query.trim().toLocaleLowerCase();
-  const sortSuggestions = (left: RecordPickerRow, right: RecordPickerRow) =>
-    Number(!!right.suggested) - Number(!!left.suggested);
-  const visibleRows = rows
-    .filter((row) => row.label.toLocaleLowerCase().includes(normalizedQuery))
-    .sort(sortSuggestions);
-  const visibleGroups = groups?.flatMap((group) => {
-    const groupRows = group.rows
-      .filter((row) => `${group.label} ${row.label}`.toLocaleLowerCase().includes(normalizedQuery))
-      .sort(sortSuggestions);
-    return groupRows.length ? [{ ...group, rows: groupRows }] : [];
-  });
-  const hasRows = groups ? groups.some((group) => group.rows.length > 0) : rows.length > 0;
-  const renderRow = (row: RecordPickerRow, groupLabel?: string) => (
-    <label
-      key={row.id}
-      className="flex cursor-pointer items-start gap-2 rounded-md p-2 text-sm hover:bg-muted"
-    >
-      <Checkbox
-        className="mt-0.5"
-        aria-label={
-          groupLabel ? tr("diary.subtask_label", { task: groupLabel, title: row.label }) : undefined
-        }
-        checked={values.includes(row.id)}
-        disabled={!values.includes(row.id) && values.length >= MAX_DIARY_LINKS}
-        onCheckedChange={(checked) =>
-          onChange(checked ? [...values, row.id] : values.filter((value) => value !== row.id))
-        }
-      />
-      <span className="min-w-0">
-        {row.label}
-        {row.suggested && (
-          <span className="mt-0.5 block text-xs text-muted-foreground">
-            {tr("diary.matches_day")}
-          </span>
-        )}
-      </span>
-    </label>
-  );
-  return (
-    <details className="min-w-0 rounded-lg border p-3">
-      <summary className="cursor-pointer rounded-sm text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        {label} <span className="ml-1 text-muted-foreground">({values.length})</span>
-      </summary>
-      {description && <p className="mt-2 text-xs text-muted-foreground">{description}</p>}
-      {values.length >= MAX_DIARY_LINKS && (
-        <p className="mt-2 text-xs text-muted-foreground">{tr("diary.too_many_links")}</p>
-      )}
-      <div className="mt-3 grid gap-2">
-        <Label className="sr-only" htmlFor={`${id}-search`}>
-          {tr("diary.search_links", { label })}
-        </Label>
-        <Input
-          id={`${id}-search`}
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={tr("diary.search")}
-        />
-        {groups ? (
-          <div className="grid max-h-48 gap-3 overflow-y-auto">
-            {visibleGroups?.map((group) => (
-              <fieldset key={group.id} className="grid gap-1 border-l-2 border-border pl-3">
-                <legend className="px-1 text-sm font-medium">{group.label}</legend>
-                {group.rows.map((row) => renderRow(row, group.label))}
-              </fieldset>
-            ))}
-            {!visibleGroups?.length && (
-              <p className="py-2 text-xs text-muted-foreground">
-                {hasRows ? tr("diary.no_links") : tr("diary.no_subtasks")}
-              </p>
-            )}
-          </div>
-        ) : (
-          <fieldset className="grid max-h-48 gap-1 overflow-y-auto">
-            <legend className="sr-only">{label}</legend>
-            {visibleRows.map((row) => renderRow(row))}
-            {!visibleRows.length && (
-              <p className="py-2 text-xs text-muted-foreground">{tr("diary.no_links")}</p>
-            )}
-          </fieldset>
-        )}
-      </div>
-    </details>
-  );
-}
-
-function EntryText({ label, text }: { label: string; text: string }) {
-  return (
-    <div>
-      <h3 className="text-sm font-medium">{label}</h3>
-      <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{text}</p>
-    </div>
   );
 }

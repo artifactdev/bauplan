@@ -15,7 +15,16 @@ describe("calendar ranges", () => {
   });
   it("end before start is rejected", () => {
     expect(rangeError({ event_date: "2026-11-04", end_date: "2026-11-02" })).not.toBeNull();
-    expect(rangeError({ event_date: "2026-11-04", start_time: "10:00", end_time: "09:00" })).not.toBeNull();
-    expect(rangeError({ event_date: "2026-11-04", end_date: "2026-11-05", start_time: "10:00", end_time: "09:00" })).toBeNull();
+    expect(
+      rangeError({ event_date: "2026-11-04", start_time: "10:00", end_time: "09:00" }),
+    ).not.toBeNull();
+    expect(
+      rangeError({
+        event_date: "2026-11-04",
+        end_date: "2026-11-05",
+        start_time: "10:00",
+        end_time: "09:00",
+      }),
+    ).toBeNull();
   });
 });

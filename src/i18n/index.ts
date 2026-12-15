@@ -10,7 +10,10 @@ export type Lang = (typeof LANGUAGES)[number]["code"];
 const STORAGE_KEY = "bauplan.lang";
 
 // Every src/locales/<lang>/<namespace>.json is loaded automatically.
-const files = import.meta.glob("../locales/*/*.json", { eager: true, import: "default" }) as Record<string, Record<string, unknown>>;
+const files = import.meta.glob("../locales/*/*.json", { eager: true, import: "default" }) as Record<
+  string,
+  Record<string, unknown>
+>;
 const resources: Record<string, Record<string, Record<string, unknown>>> = {};
 for (const [path, data] of Object.entries(files)) {
   const m = path.match(/locales\/([^/]+)\/([^/]+)\.json$/);

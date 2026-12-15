@@ -90,7 +90,12 @@ export function warpSize(q: Quad): { width: number; height: number } {
 }
 
 /** Scale factor that fits width × height into maxSide and maxPixels (never upscales). */
-export function fitScale(width: number, height: number, maxSide: number, maxPixels = Infinity): number {
+export function fitScale(
+  width: number,
+  height: number,
+  maxSide: number,
+  maxPixels = Infinity,
+): number {
   return Math.min(1, maxSide / Math.max(width, height), Math.sqrt(maxPixels / (width * height)));
 }
 

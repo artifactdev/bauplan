@@ -21,7 +21,8 @@ import {
   type Expense,
   type ExpenseStatus,
 } from "@/lib/schema";
-import { expenseIsOverdue, expenseTransition, migrateExpenseStatus } from "@/lib/expenses";
+import { expenseIsOverdue, expenseTransition } from "@/lib/expenses";
+import { bankStatus, expenseTotals, filterExpenses } from "@/lib/expense-list";
 import { exportExpenses, markExportedExpensesSubmitted } from "@/lib/data.functions";
 import { getOfflineAccount, listChanges, listUploads } from "@/lib/offline-store";
 import { Empty, MetricCard, PageHeader, Panel, Pill } from "@/components/app/ui-bits";
@@ -95,9 +96,6 @@ const BANK_STATUS: Record<BankSubmissionStatus, string> = {
   ausgezahlt: tr("expenses.bank_paid_out"),
   abgelehnt: tr("expenses.bank_rejected"),
 };
-const bankStatus = (expense: Expense) =>
-  expense.bank_status ?? migrateExpenseStatus(expense.status).bank_status;
-
 type Snapshot = Record<string, string | number | boolean | null>;
 function snapshot(value: object): Snapshot {
   const result: Snapshot = {};
@@ -190,75 +188,34 @@ function ExpensesPage() {
     </Pill>
   );
 
-  const list = useMemo(() => {
-    const s = q.trim().toLowerCase();
-    return ws.expenses
-      .filter(
-        (e) =>
-          status === "all" ||
-          (status === "overdue" ? expenseIsOverdue(e, today) : e.status === status),
-      )
-      .filter((e) => {
-        const bank = bankStatus(e);
-        return (
-          bankFilter === "all" ||
-          (bankFilter === "not_submitted"
-            ? bank === "einzureichen" || bank === "nicht_festgelegt"
-            : bankFilter === "completed"
-              ? bank === "ausgezahlt" || bank === "abgelehnt"
-              : bank === bankFilter)
-        );
-      })
-      .filter(
-        (e) =>
-          source === "all" || (source === "none" ? !e.budget_pot_id : e.budget_pot_id === source),
-      )
-      .filter((e) => !categories.length || categories.includes(e.category ?? "none"))
-      .filter((e) => trade === "all" || e.trade_id === trade)
-      .filter((e) => contact === "all" || e.contact_id === contact)
-      .filter((e) => offer === "all" || e.offer_id === offer)
-      .filter((e) => {
-        const c = ws.contacts.find((item) => item.id === e.contact_id);
-        const o = ws.offers.find((item) => item.id === e.offer_id);
-        return (
-          !s ||
-          [
-            e.title,
-            e.vendor,
-            e.category,
-            c?.name,
-            c?.company,
-            o?.title,
-            o?.contractor,
-            tradeName(ws, e.trade_id),
-          ]
-            .join(" ")
-            .toLowerCase()
-            .includes(s)
-        );
-      })
-      .sort((a, b) => {
-        if (sort === "due") return (a.due_date || "9999").localeCompare(b.due_date || "9999");
-        if (sort === "amount") return Number(b.amount) - Number(a.amount);
-        if (sort === "title") return a.title.localeCompare(b.title);
-        return (b.expense_date ?? "").localeCompare(a.expense_date ?? "");
-      });
-  }, [ws, q, status, bankFilter, source, categories, trade, contact, offer, sort, today]);
-  const bySource = (id: string | null) =>
-    ws.expenses
-      .filter((e) => (id ? e.budget_pot_id === id : !e.budget_pot_id))
-      .reduce((a, e) => a + Number(e.amount), 0);
-
-  const sumBy = (st: ExpenseStatus) =>
-    ws.expenses.filter((e) => e.status === st).reduce((a, e) => a + Number(e.amount), 0);
-  const sumBank = (st: BankSubmissionStatus) =>
-    ws.expenses.filter((e) => bankStatus(e) === st).reduce((a, e) => a + Number(e.amount), 0);
-  const total = ws.expenses.reduce((a, e) => a + Number(e.amount), 0);
-  const hasRejected = ws.expenses.some((e) => bankStatus(e) === "abgelehnt");
-  const overdueTotal = ws.expenses
-    .filter((e) => expenseIsOverdue(e, today))
-    .reduce((sum, e) => sum + Number(e.amount), 0);
-  const listTotal = list.reduce((a, e) => a + Number(e.amount), 0);
+  const list = useMemo(
+    () =>
+      filterExpenses(
+        ws.expenses,
+        ws,
+        {
+          query: q,
+          status,
+          bankStatus: bankFilter,
+          source,
+          categories,
+          trade,
+          contact,
+          offer,
+          sort,
+        },
+        today,
+      ),
+    [ws, q, status, bankFilter, source, categories, trade, contact, offer, sort, today],
+  );
+  const totals = useMemo(() => expenseTotals(ws.expenses, today), [ws.expenses, today]);
+  const bySource = (id: string | null) => totals.bySource.get(id) ?? 0;
+  const sumBy = (currentStatus: ExpenseStatus) => totals.byStatus[currentStatus];
+  const sumBank = (currentStatus: BankSubmissionStatus) => totals.byBankStatus[currentStatus];
+  const total = totals.total;
+  const hasRejected = totals.hasRejected;
+  const overdueTotal = totals.overdueTotal;
+  const listTotal = list.reduce((sum, expense) => sum + Number(expense.amount), 0);
   const selectedExpenses = ws.expenses.filter((expense) => selected.has(expense.id));
   const toggleSelected = (id: string, checked: boolean) =>
     setSelected((current) => {
