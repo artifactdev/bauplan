@@ -511,7 +511,7 @@ export type CreditTerms = Base & {
   commitment_rate: number;
   commitment_free_end: string | null;
   repayment_months: number | null;
-  /** 30 = 30/360 (monthly flat 1/12 of the annual rate), 360 = act/360, 365 = act/365. */
+  /** 30 = 30/360 (30 interest days per month, pro rata from the booking date), 360 = act/360, 365 = act/365. */
   day_basis: 30 | 360 | 365;
   effective_rate?: number | null;
   fixed_rate_end?: string | null;

@@ -1186,7 +1186,7 @@
   "analysis.preset_schedule_hint": "Aufgabenfortschritt, Zeitleiste und alles, was überfällig ist.",
   "analysis.preset_loan_costs": "Kreditkosten",
   "analysis.preset_loan_costs_hint": "Ausgezahlter Betrag, Zinsen und Bereitstellungszinsen jetzt und in den nächsten Monaten.",
-  "credit_calculator.30_360": "30/360 (monatlich 1/12 des Jahreszinses)",
+  "credit_calculator.30_360": "30/360 (30 Zinstage pro Monat, anteilig ab Abruf)",
   "credit_calculator.assumed_full_draw_date": "Angenommener Zeitpunkt des vollständigen Abrufs (optional)",
   "credit_calculator.assumed_full_draw_hint": "Nur für die Prognose. Leer = der Rest ist bis zum Tilgungsbeginn abgerufen.",
   "credit_calculator.monthly_burden_title": "Monatliche Belastung (Prognose)",

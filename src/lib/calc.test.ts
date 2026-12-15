@@ -640,23 +640,38 @@ describe("credit interest", () => {
       expect(month(result, "2027-12").plannedRepayment).toBe(0);
     });
 
-    it("does not charge the part-month of the first drawdown; the first full month costs 686.75", () => {
+    it("charges the part-month of a drawdown from its booking date", () => {
       const result = calculateCreditCosts(loan, draws, [], "2026-11-13")!;
-      expect(month(result, "2026-10").plannedInterest).toBe(0);
-      expect(month(result, "2026-10").actualInterest).toBe(0);
+      expect(month(result, "2026-10").plannedInterest).toBeCloseTo(22.89, 2);
+      expect(month(result, "2026-10").actualInterest).toBeCloseTo(22.89, 2);
       expect(month(result, "2026-11").plannedInterest).toBeCloseTo(686.75, 2);
       expect(month(result, "2026-11").plannedPayment).toBeCloseTo(686.75, 2);
     });
 
-    it("lets a drawdown mid-month start costing interest in the following month", () => {
+    it("charges a mid-month drawdown pro rata from its booking date", () => {
       const result = calculateCreditCosts(
         loan,
         [...draws, { amount: 10000, date: "2026-12-10", actual: false }],
         [],
         "2026-11-13",
       )!;
-      expect(month(result, "2026-12").plannedInterest).toBeCloseTo(686.75, 2);
+      expect(month(result, "2026-12").plannedInterest).toBeCloseTo(710.67, 2);
       expect(month(result, "2027-01").plannedInterest).toBeCloseTo((211000 * 4.1) / 1200, 2);
+    });
+
+    it("matches the bank when a second drawdown arrives mid-month", () => {
+      const result = calculateCreditCosts(
+        loan,
+        [...draws, { amount: 2000, date: "2026-12-09", actual: true }],
+        [],
+        "2026-12-15",
+      )!;
+      // 201,000 for 8 days + 203,000 for 22 days = 686.75 + 5.01 = 691.76
+      expect(month(result, "2026-12").plannedInterest).toBeCloseTo(691.76, 2);
+      expect(month(result, "2027-01").plannedInterest).toBeCloseTo(693.58, 2);
+      expect(month(result, "2026-10").actualInterest).toBeCloseTo(22.89, 2);
+      expect(month(result, "2026-11").actualInterest).toBeCloseTo(686.75, 2);
+      expect(month(result, "2026-12").actualInterest).toBeCloseTo(344.97, 2);
     });
 
     it("pays the installment from the first installment date and reports the repayment part", () => {
@@ -685,9 +700,10 @@ describe("credit interest", () => {
       expect(result!.actualBalance).toBe(201000);
     });
 
-    it("pays the full monthly interest in the month before the first installment", () => {
+    it("pays the monthly interest in the month before the first installment", () => {
       const result = calculateCreditCosts(loan, draws, [], "2026-11-13")!;
-      expect(month(result, "2028-01").plannedPayment).toBeCloseTo(686.75, 2);
+      const january = ((201000 * 4.1) / 1200) * (29 / 30) + ((361000 * 4.1) / 1200) * (1 / 30);
+      expect(month(result, "2028-01").plannedPayment).toBeCloseTo(january, 2);
       expect(month(result, "2028-02").plannedPayment).toBeCloseTo(1759.88, 2);
     });
 
@@ -719,8 +735,10 @@ describe("credit interest", () => {
       // interest on the full loan is 1,232.58 per month, the rest of the installment repays principal
       expect(month(result, "2028-03").plannedInterest).toBeGreaterThan(1225);
       expect(month(result, "2028-03").plannedInterest).toBeLessThan((361000 * 4.1) / 1200);
-      // standard annuity split from the first installment on: 1,759.88 - 361,000 x 4.1 % / 12
-      expect(feb.plannedRepayment).toBeCloseTo(1759.88 - (361000 * 4.1) / 1200, 2);
+      // The final draw arrives on 31 January, so the first installment's interest period
+      // (8 January to 7 February) has 22 days at 201,000 and 8 days at 361,000.
+      const firstInterest = (201000 * 4.1 * 22) / 36000 + (361000 * 4.1 * 8) / 36000;
+      expect(feb.plannedRepayment).toBeCloseTo(1759.88 - firstInterest, 2);
       expect(march.plannedRepayment).toBeGreaterThan(526);
       expect(march.plannedRepayment).toBeLessThan(530);
     });

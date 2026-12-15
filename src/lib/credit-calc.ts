@@ -67,6 +67,18 @@ function dayCountMonth(value: string) {
   );
 }
 
+function daySerial30(value: string) {
+  const year = Number(value.slice(0, 4));
+  const month = Number(value.slice(5, 7));
+  const day = Math.min(Number(value.slice(8, 10)), 30);
+  return year * 360 + (month - 1) * 30 + day;
+}
+
+/** 30/360 interest days of one calendar day; each month totals 30 days. */
+function dayWeight30(value: string) {
+  return daySerial30(shiftISODate(value, 1)) - daySerial30(value);
+}
+
 /** Monthly installment from loan amount, nominal rate and initial repayment rate (both % p. a.). */
 export function suggestedInstallment(total: number, annualRate: number, repaymentRate: number) {
   if (
@@ -398,8 +410,8 @@ function calculateContractCreditCosts(
 }
 
 /**
- * Day before the month of the first installment starts: by then the rest is assumed to be drawn, so
- * that the first installment month already runs on the full loan (30/360 uses month-start balances).
+ * Day before the month of the first installment starts: by then the rest is assumed to be drawn,
+ * so the repayment phase starts from the full loan.
  */
 export function defaultFullDrawDate(firstInstallment: string) {
   return shiftISODate(monthStart(firstInstallment), -1);
@@ -476,10 +488,6 @@ function calculateContractScenario(
   let balance = 0;
   // Annuity loan: repaid principal cannot be drawn again, so commitment fees apply only to the never-drawn amount.
   let drawn = 0;
-  // 30/360: interest and commitment fees use the balance at the start of the month, so a drawdown
-  // mid-month (and the part-month it falls in) only costs from the following month.
-  let monthBalance = 0;
-  let monthDrawn = 0;
   let interest = 0;
   let commitment = 0;
   let interestSinceInstallment = 0;
@@ -492,20 +500,18 @@ function calculateContractScenario(
       balance = Math.min(principal, Math.max(0, balance + movement.draw - movement.repay));
       drawn = Math.min(principal, drawn + movement.draw);
     }
-    if (date === monthStart(date)) {
-      monthBalance = balance;
-      monthDrawn = drawn;
-    }
-    // 30/360: every month costs exactly one twelfth of the annual interest, whatever its length.
+    // 30/360: each month has 30 interest days, so full months cost one twelfth of the annual
+    // interest while a drawdown accrues pro rata from its booking date within the month.
+    const weight = dayBasis === 30 ? dayWeight30(date) : 0;
     const dayInterest =
       dayBasis === 30
-        ? (monthBalance * annualRate) / 100 / 12 / dayCountMonth(date)
+        ? (balance * annualRate * weight) / 100 / 360
         : (balance * annualRate) / 100 / dayBasis;
     const dayCommitment =
       date >= commitmentStart
-        ? (Math.max(0, principal - (dayBasis === 30 ? monthDrawn : drawn)) * commitmentRate) /
-          100 /
-          dayCountMonth(date)
+        ? dayBasis === 30
+          ? (Math.max(0, principal - drawn) * commitmentRate * weight) / 100 / 30
+          : (Math.max(0, principal - drawn) * commitmentRate) / 100 / dayCountMonth(date)
         : 0;
     const month = monthStart(date);
     const row = months.get(month) ?? {
@@ -527,9 +533,7 @@ function calculateContractScenario(
     if (date === interestWindowStart) interestSinceInstallment = 0;
     if (date === firstInstallment) balanceAtFirstInstallment = balance;
     if (applyScheduledInstallments && scheduledInstallments.has(date) && balance > 0) {
-      // 30/360 annuity: the interest part is one twelfth of the annual interest on the balance.
-      const interestPart =
-        dayBasis === 30 ? (monthBalance * annualRate) / 100 / 12 : interestSinceInstallment;
+      const interestPart = interestSinceInstallment;
       const principalRepayment = Math.min(balance, Math.max(0, monthlyInstallment - interestPart));
       balance -= principalRepayment;
       row.repayment += principalRepayment;
@@ -578,10 +582,16 @@ function calculateCreditScenario(
     const movement = movements.get(date);
     if (movement)
       balance = Math.min(principal, Math.max(0, balance + movement.draw - movement.repay));
-    const dayInterest = (balance * annualRate) / 100 / (dayBasis === 30 ? 360 : dayBasis);
+    const weight = dayBasis === 30 ? dayWeight30(date) : 0;
+    const dayInterest =
+      dayBasis === 30
+        ? (balance * annualRate * weight) / 100 / 360
+        : (balance * annualRate) / 100 / dayBasis;
     const dayCommitment =
       date > commitmentFreeEnd
-        ? (Math.max(0, principal - balance) * commitmentRate) / 100 / dayCountMonth(date)
+        ? dayBasis === 30
+          ? (Math.max(0, principal - balance) * commitmentRate * weight) / 100 / 30
+          : (Math.max(0, principal - balance) * commitmentRate) / 100 / dayCountMonth(date)
         : 0;
     const month = monthStart(date);
     const row = months.get(month) ?? { draws: 0, interest: 0, commitment: 0, balance: 0 };

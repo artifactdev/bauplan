@@ -1186,7 +1186,7 @@
   "analysis.preset_schedule_hint": "Task progress, timeline and everything that is overdue.",
   "analysis.preset_loan_costs": "Loan costs",
   "analysis.preset_loan_costs_hint": "Drawn amount, interest and commitment fees now and in the coming months.",
-  "credit_calculator.30_360": "30/360 (monthly 1/12 of the annual interest)",
+  "credit_calculator.30_360": "30/360 (30 interest days per month, pro rata from drawdown)",
   "credit_calculator.assumed_full_draw_date": "Assumed date of full drawdown (optional)",
   "credit_calculator.assumed_full_draw_hint": "Forecast only. Empty = the rest is drawn by the start of repayment.",
   "credit_calculator.monthly_burden_title": "Monthly burden (forecast)",
