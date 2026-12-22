@@ -200,9 +200,9 @@ describe("Bauplan backups", () => {
     expect(workspace.documents).toHaveLength(1);
     expect(workspace.documents[0]?.storage_path).toBe(restoredPath);
     expect(workspace.offers[0]).toMatchObject({ valid_until: "2026-11-10" });
-    expect(workspace.tasks[0]?.checklist).toBe(
-      JSON.stringify([{ id: "step", title: "Measure roof", done: true }]),
-    );
+    expect(JSON.parse(workspace.tasks[0]?.checklist ?? "[]")).toEqual([
+      expect.objectContaining({ id: "step", title: "Measure roof", done: true }),
+    ]);
     expect(await repo.readFile(restoredPath)).toEqual(new Uint8Array([1, 2, 3]));
     expect(await repo.readFile(extraFile)).toBeNull();
     expect(db.prepare("SELECT * FROM app_sessions").all()).toEqual([]);

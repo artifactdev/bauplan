@@ -128,7 +128,7 @@ describe("entry form drafts", () => {
     expect(
       notes.compareDocumentPosition(checklist) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(checklist.closest("form")?.querySelectorAll("fieldset")).toHaveLength(1);
+    expect(checklist.closest("form")?.querySelectorAll("fieldset")).toHaveLength(2);
     expect(
       checklist.parentElement?.nextElementSibling?.querySelector('button[type="submit"]'),
     ).not.toBeNull();

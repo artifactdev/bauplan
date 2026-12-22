@@ -1,7 +1,7 @@
 import { tr } from "@/i18n";
 import { usePushTarget } from "@/hooks/use-push-target";
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -111,10 +111,13 @@ function OffersPage() {
   const [fContact, setFContact] = useState(ALL);
   const [view, setView] = useState<"cards" | "table">("cards");
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "requested", dir: -1 });
-  const who = (o: Offer) => {
-    const c = ws.contacts.find((x) => x.id === o.contact_id);
-    return c ? contactLabel(c) : o.contractor;
-  };
+  const who = useCallback(
+    (o: Offer) => {
+      const c = ws.contacts.find((x) => x.id === o.contact_id);
+      return c ? contactLabel(c) : o.contractor;
+    },
+    [ws.contacts],
+  );
   const place = (o: Offer) =>
     ws.cost_items.find((c) => c.id === o.cost_item_id)?.title ??
     (o.trade_id ? tradeName(ws, o.trade_id) : "");
@@ -145,7 +148,7 @@ function OffersPage() {
         (fContact === ALL || o.contact_id === fContact) &&
         (!s || [o.contractor, o.title, o.notes, who(o)].some((x) => x?.toLowerCase().includes(s))),
     );
-  }, [ws, q, fStatus, fTrade, fContact]);
+  }, [ws, q, fStatus, fTrade, fContact, who]);
 
   // Group offers by cost item (or trade) for side-by-side comparison
   const groups = useMemo(() => {

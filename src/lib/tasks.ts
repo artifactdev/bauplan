@@ -75,7 +75,9 @@ export function taskCompletionPatch(
       checklist: JSON.stringify(
         parseTaskChecklist(patch["checklist"]).map((item) => {
           const before = previousItems.get(item.id);
-          if (!item.done) return { ...item, completed_at: null, completed_on: null };
+          if (!item.done) {
+            return { id: item.id, title: item.title, done: false };
+          }
           if (before?.done)
             return {
               ...item,

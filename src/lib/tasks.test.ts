@@ -92,8 +92,6 @@ describe("task checklists", () => {
     );
     expect(parseTaskChecklist(reopened["checklist"])[0]).toMatchObject({
       done: false,
-      completed_at: null,
-      completed_on: null,
     });
     const again = taskCompletionPatch(
       { checklist: JSON.stringify([{ id: "step", title: "Measure room", done: true }]) },

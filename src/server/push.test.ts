@@ -271,7 +271,9 @@ describe("persistent Web Push delivery", () => {
     const checklist = JSON.stringify([{ id: "step", title: "Measure wall", done: false }]);
     await repo.insert("tasks", { id: "checklist", title: "Kitchen", status: "offen", checklist });
     const base = (await repo.getAll()).tasks.find((task) => task.id === "checklist")!;
-    expect(base.checklist).toBe(checklist);
+    expect(JSON.parse(base.checklist ?? "[]")).toEqual([
+      expect.objectContaining({ id: "step", title: "Measure wall", done: false }),
+    ]);
     const checked = JSON.stringify([{ id: "step", title: "Measure wall", done: true }]);
     expect(
       await repo.applySyncChange("alice", {
@@ -283,10 +285,15 @@ describe("persistent Web Push delivery", () => {
         row: { checklist: checked },
       }),
     ).toMatchObject({ applied: true });
-    expect((await repo.getAll()).tasks.find((task) => task.id === "checklist")).toMatchObject({
-      checklist: checked,
-      status: "offen",
-    });
+    const updated = (await repo.getAll()).tasks.find((task) => task.id === "checklist");
+    expect(updated).toMatchObject({ status: "offen" });
+    expect(JSON.parse(updated?.checklist ?? "[]")).toEqual([
+      expect.objectContaining({
+        id: "step",
+        title: "Measure wall",
+        done: true,
+      }),
+    ]);
     await expect(repo.update("tasks", "checklist", { checklist: "invalid" })).rejects.toThrow(
       "task-checklist.invalid",
     );
